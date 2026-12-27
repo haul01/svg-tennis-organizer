@@ -50,6 +50,9 @@
   border-radius: var(--tc-radius-xl);
   // Scroll instead of clipping so the edit action is always reachable.
   overflow-x: auto;
+  // Keeps the absolutely positioned .sr-only label inside, it would
+  // otherwise stretch the whole page to the width of the table.
+  position: relative;
 }
 
 table {

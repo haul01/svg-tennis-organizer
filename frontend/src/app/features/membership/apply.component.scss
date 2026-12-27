@@ -38,13 +38,7 @@
 }
 
 .card {
-  width: 100%;
-  max-width: 640px;
-  padding: var(--tc-space-lg);
-  background: var(--tc-surface-container-lowest);
-  border: 1px solid var(--tc-outline-variant);
-  border-radius: var(--tc-radius-xl);
-  box-shadow: 0 8px 30px rgba(10, 25, 47, 0.04);
+  @include tc-public-card(720px);
 
   &__heading {
     margin: 0 0 var(--tc-space-md);

@@ -8,13 +8,14 @@ import { firstValueFrom } from 'rxjs';
 
 import { CourtsApi } from '../../../core/api/courts.api';
 import { CourtDto } from '../../../core/models/court.model';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
 import { CourtDialogComponent, CourtDialogData } from './court-dialog.component';
 import { updateCourt } from './update-court';
 
 @Component({
   selector: 'app-courts-admin',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [LoadErrorComponent, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './courts-admin.component.html',
   styleUrl: './courts-admin.component.scss'
 })
@@ -25,6 +26,7 @@ export class CourtsAdminComponent {
 
   readonly courts = signal<CourtDto[]>([]);
   readonly loading = signal(true);
+  readonly loadFailed = signal(false);
   readonly toggling = signal<number | null>(null);
 
   constructor() {
@@ -86,11 +88,14 @@ export class CourtsAdminComponent {
     }
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     this.loading.set(true);
+    this.loadFailed.set(false);
     try {
       const list = await firstValueFrom(this.api.list(true));
       this.courts.set(list);
+    } catch {
+      this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
     }

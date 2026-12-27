@@ -68,12 +68,26 @@ export class LoginComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
-        // Backend returns a generic message on purpose (enumeration protection).
-        // We fall back to the same text if the body is missing.
-        this.errorMessage.set(
-          err.error?.error ?? 'E-Mail oder Passwort ist falsch.'
-        );
+        this.errorMessage.set(loginErrorMessage(err));
       }
     });
+  }
+}
+
+/**
+ * Only a rejected login may blame the credentials. The text for that comes
+ * from the backend and is generic on purpose (enumeration protection).
+ */
+function loginErrorMessage(err: HttpErrorResponse): string {
+  switch (err.status) {
+    case 400:
+    case 401:
+      return err.error?.error ?? 'E-Mail oder Passwort ist falsch.';
+    case 429:
+      return 'Zu viele Anmeldeversuche. Bitte warte eine Minute und versuche es dann erneut.';
+    case 0:
+      return 'Der Server ist nicht erreichbar. Bitte prüfe deine Internetverbindung und versuche es erneut.';
+    default:
+      return 'Die Anmeldung ist im Moment nicht möglich. Bitte versuche es in ein paar Minuten erneut.';
   }
 }

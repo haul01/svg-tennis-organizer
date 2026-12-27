@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -13,6 +13,7 @@ import { ProfileApi } from '../../core/api/profile.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { validationFailures } from '../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../core/models/result.model';
+import { PasswordsMismatchMatcher, passwordsMatch } from '../../shared/validators/passwords-match';
 
 @Component({
   selector: 'app-change-password-dialog',
@@ -45,7 +46,8 @@ export class ChangePasswordDialogComponent {
     currentPassword: ['', Validators.required],
     newPassword: ['', [Validators.required, Validators.minLength(6)]],
     confirmPassword: ['', Validators.required]
-  }, { validators: matchPasswords });
+  }, { validators: passwordsMatch });
+  readonly mismatchMatcher = new PasswordsMismatchMatcher();
 
   toggleCurrent(): void { this.showCurrent.update(v => !v); }
   toggleNew(): void { this.showNew.update(v => !v); }
@@ -81,10 +83,4 @@ export class ChangePasswordDialogComponent {
       this.submitting.set(false);
     }
   }
-}
-
-function matchPasswords(group: AbstractControl): ValidationErrors | null {
-  const next = group.get('newPassword')?.value;
-  const confirm = group.get('confirmPassword')?.value;
-  return next && confirm && next !== confirm ? { passwordsMismatch: true } : null;
 }

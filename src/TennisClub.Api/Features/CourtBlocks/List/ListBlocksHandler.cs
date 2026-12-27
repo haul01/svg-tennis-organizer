@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
-using TennisClub.Api.Features.CourtBlocks.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 
 namespace TennisClub.Api.Features.CourtBlocks.List;
 
 public sealed class ListBlocksHandler(AppDbContext db, TimeProvider time)
 {
-    public async Task<List<CourtBlockDto>> HandleAsync(
+    public async Task<List<CourtBlockListItemDto>> HandleAsync(
         DateTimeOffset? from, DateTimeOffset? to, int? courtId, CancellationToken ct)
     {
         var now = time.GetUtcNow();
@@ -24,9 +23,28 @@ public sealed class ListBlocksHandler(AppDbContext db, TimeProvider time)
 
         return await query
             .OrderBy(b => b.StartsAt)
-            .Select(b => new CourtBlockDto(
+            .Select(b => new CourtBlockListItemDto(
                 b.Id, b.CourtId, b.Court.Name,
-                b.StartsAt, b.EndsAt, b.Reason, b.SeriesId))
+                b.StartsAt, b.EndsAt, b.Reason, b.SeriesId,
+                b.SeriesId == null
+                    ? 1
+                    : db.CourtBlocks.Where(o => o.SeriesId == b.SeriesId)
+                        .Select(o => o.StartsAt).Distinct().Count()))
             .ToListAsync(ct);
     }
 }
+
+/// <summary>
+/// SeriesDates counts the dates of the whole series, past ones included. A
+/// one-off block on all courts shares a SeriesId as well, but has one date;
+/// only this tells the two apart once most of a weekly series is over.
+/// </summary>
+public sealed record CourtBlockListItemDto(
+    Guid Id,
+    int CourtId,
+    string CourtName,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt,
+    string Reason,
+    Guid? SeriesId,
+    int SeriesDates);

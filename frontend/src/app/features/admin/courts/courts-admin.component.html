@@ -20,6 +20,8 @@
       <mat-spinner diameter="32" />
       <p>Plätze werden geladen…</p>
     </div>
+  } @else if (loadFailed()) {
+    <app-load-error message="Die Plätze konnten nicht geladen werden." (retry)="load()" />
   } @else if (courts().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">sports_tennis</mat-icon>

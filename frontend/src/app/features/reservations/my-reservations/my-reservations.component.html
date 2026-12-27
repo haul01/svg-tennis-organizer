@@ -7,18 +7,13 @@
     </p>
   </header>
 
-  @if (error(); as msg) {
-    <div class="banner banner--error" role="alert">
-      <mat-icon fontSet="material-symbols-outlined">error</mat-icon>
-      <span>{{ msg }}</span>
-    </div>
-  }
-
   @if (loading() && viewModels().length === 0) {
     <div class="empty-state" role="status" aria-live="polite">
       <mat-spinner diameter="36" />
       <p>Buchungen werden geladen…</p>
     </div>
+  } @else if (loadFailed()) {
+    <app-load-error message="Deine Buchungen konnten nicht geladen werden." (retry)="reload()" />
   } @else if (viewModels().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_available</mat-icon>
@@ -46,7 +41,7 @@
             <li class="card">
               <header class="card__header">
                 <span class="card__court">{{ r.courtName }}</span>
-                <span class="card__badge card__badge--active">Aktiv</span>
+                <span class="card__badge card__badge--active">{{ r.isRunning ? 'Läuft gerade' : 'Aktiv' }}</span>
               </header>
               <dl class="card__meta">
                 <div>

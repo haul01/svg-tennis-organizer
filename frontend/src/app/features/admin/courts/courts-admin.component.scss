@@ -47,7 +47,8 @@
   background: var(--tc-surface-container-lowest);
   border: 1px solid var(--tc-outline-variant);
   border-radius: var(--tc-radius-xl);
-  overflow: hidden;
+  // Scroll instead of clipping so the action buttons stay reachable.
+  overflow-x: auto;
 }
 
 table {

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, of, Subject, throwError } from 'rxjs';
 
 import {
   CreateReservationRequest,
@@ -75,27 +75,86 @@ describe('ReservationsService', () => {
     hasGuest: false
   };
 
-  it('loadWeek stores the data and clears loading + error', async () => {
+  it('loadWeek stores the data and marks the week as loaded', async () => {
     const { service, api } = setup();
     api.weekResponse = of(sampleWeek);
 
     await service.loadWeek(weekStart);
 
     expect(service.weekReservations()).toEqual(sampleWeek);
-    expect(service.loading()).toBe(false);
-    expect(service.error()).toBeNull();
+    expect(service.weekLoaded()).toBe(true);
+    expect(service.weekFailed()).toBe(false);
     expect(service.weekStart()).toEqual(weekStart);
   });
 
-  it('loadWeek surfaces server errors via the error signal', async () => {
+  it('loadWeek tells a failure from a week without bookings', async () => {
     const { service, api } = setup();
-    api.weekResponse = throwError(() => httpError(500, { error: 'boom' }));
+    api.weekResponse = of(sampleWeek);
+    await service.loadWeek(weekStart);
+    api.weekResponse = throwError(() => httpError(500));
 
     await service.loadWeek(weekStart);
 
-    expect(service.error()).toBe('boom');
+    expect(service.weekFailed()).toBe(true);
+    expect(service.weekLoaded()).toBe(false);
     expect(service.weekReservations()).toEqual([]);
-    expect(service.loading()).toBe(false);
+  });
+
+  it('loadWeek ignores the late answer for a week that was left again', async () => {
+    const { service, api } = setup();
+    const nextWeek = new Subject<WeekReservationDto[]>();
+    api.weekResponse = nextWeek;
+    const left = service.loadWeek(new Date('2026-06-15T00:00:00.000Z'));
+    api.weekResponse = of(sampleWeek);
+    await service.loadWeek(weekStart);
+
+    nextWeek.next([]);
+    nextWeek.complete();
+    await left;
+
+    expect(service.weekStart()).toEqual(weekStart);
+    expect(service.weekReservations()).toEqual(sampleWeek);
+  });
+
+  it('loadWeek ignores the late failure of a week that was left again', async () => {
+    const { service, api } = setup();
+    const nextWeek = new Subject<WeekReservationDto[]>();
+    api.weekResponse = nextWeek;
+    const left = service.loadWeek(new Date('2026-06-15T00:00:00.000Z'));
+    api.weekResponse = of(sampleWeek);
+    await service.loadWeek(weekStart);
+
+    nextWeek.error(httpError(500));
+    await left;
+
+    expect(service.weekFailed()).toBe(false);
+    expect(service.weekReservations()).toEqual(sampleWeek);
+  });
+
+  it('loadWeek keeps the bookings during a refresh, but not for another week', async () => {
+    const { service, api } = setup();
+    api.weekResponse = of(sampleWeek);
+    await service.loadWeek(weekStart);
+    api.weekResponse = new Subject<WeekReservationDto[]>();
+
+    void service.loadWeek(new Date(weekStart));
+    expect(service.weekLoaded()).toBe(true);
+    expect(service.weekReservations()).toEqual(sampleWeek);
+
+    void service.loadWeek(new Date('2026-06-15T00:00:00.000Z'));
+    expect(service.weekLoaded()).toBe(false);
+    expect(service.weekReservations()).toEqual([]);
+  });
+
+  it('loadMine tells a failure from an empty list', async () => {
+    const { service, api } = setup();
+    api.mineResponse = throwError(() => httpError(500));
+
+    await service.loadMine();
+
+    expect(service.mineFailed()).toBe(true);
+    expect(service.mineLoading()).toBe(false);
+    expect(service.weekFailed()).toBe(false);
   });
 
   it('create reloads the current week on success', async () => {

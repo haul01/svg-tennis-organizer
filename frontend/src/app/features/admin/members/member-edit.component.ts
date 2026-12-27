@@ -8,7 +8,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleModule } from '@angular/material/slide-toggle';
+import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router } from '@angular/router';
 import { format } from 'date-fns';
@@ -23,12 +23,15 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
+import { confirmDeactivation } from './confirm-deactivation';
 
 @Component({
   selector: 'app-member-edit',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ReactiveFormsModule,
+    LoadErrorComponent,
     MatButtonModule,
     MatFormFieldModule,
     MatIconModule,
@@ -51,6 +54,8 @@ export class MemberEditComponent {
 
   readonly member = signal<MemberDetailDto | null>(null);
   readonly loading = signal(true);
+  /** Could not be loaded - as opposed to: does not exist. */
+  readonly loadFailed = signal(false);
   readonly saving = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly failures = signal<ValidationFailure[]>([]);
@@ -104,26 +109,21 @@ export class MemberEditComponent {
     }
   }
 
+  /**
+   * The switch flips itself on click. Put it back at once so it shows the
+   * stored state until the change is confirmed and saved.
+   */
+  onActiveSwitch(event: MatSlideToggleChange): void {
+    const nextValue = event.checked;
+    event.source.checked = !nextValue;
+    void this.toggleActive(nextValue);
+  }
+
   async toggleActive(nextValue: boolean): Promise<void> {
     const current = this.member();
     if (!current) return;
 
-    // Confirm the destructive direction.
-    if (!nextValue) {
-      const confirmed = await firstValueFrom(this.dialog.open<
-        ConfirmDialogComponent, ConfirmDialogData, boolean
-      >(ConfirmDialogComponent, {
-        data: {
-          title: 'Mitglied deaktivieren?',
-          message: `${current.firstName} ${current.lastName} kann sich danach nicht mehr anmelden. Bestehende Buchungen bleiben erhalten.`,
-          confirmLabel: 'Deaktivieren',
-          cancelLabel: 'Abbrechen',
-          destructive: true
-        },
-        width: '440px'
-      }).afterClosed());
-      if (!confirmed) return;
-    }
+    if (!nextValue && !await confirmDeactivation(this.dialog, current)) return;
 
     try {
       const updated = await firstValueFrom(this.api.setActive(current.id, nextValue));
@@ -173,7 +173,9 @@ export class MemberEditComponent {
     this.router.navigate(['/admin/members']);
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
+    this.loading.set(true);
+    this.loadFailed.set(false);
     try {
       const m = await firstValueFrom(this.api.get(this.id()));
       this.member.set(m);
@@ -183,8 +185,8 @@ export class MemberEditComponent {
         email: m.email,
         role: m.role
       });
-    } catch {
-      this.errorMessage.set('Mitglied konnte nicht geladen werden.');
+    } catch (err) {
+      this.loadFailed.set(!(err instanceof HttpErrorResponse && err.status === 404));
     } finally {
       this.loading.set(false);
     }

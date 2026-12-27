@@ -11,7 +11,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
 import { format } from 'date-fns';
 import { debounceTime, firstValueFrom } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { MembersApi } from '../../../core/api/members.api';
 import {
@@ -24,7 +24,9 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
 import { formatDayDate, formatDayDateTime } from '../../../shared/utils/date-format';
+import { confirmDeactivation } from './confirm-deactivation';
 import { CreateMemberDialogComponent } from './create-member-dialog.component';
 import { ImportCsvDialogComponent } from './import-csv-dialog.component';
 import { ImportCsvSummary } from '../../../core/api/members.api';
@@ -37,6 +39,7 @@ type StatusFilter = 'all' | 'active' | 'inactive';
   imports: [
     ReactiveFormsModule,
     RouterLink,
+    LoadErrorComponent,
     MatButtonModule,
     MatChipsModule,
     MatFormFieldModule,
@@ -52,18 +55,29 @@ export class MembersListComponent {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
+  /**
+   * Everyone matching search and role. The status is filtered here and not by
+   * the server, otherwise the counts on the status buttons would only cover
+   * the status that is currently selected.
+   */
   readonly members = signal<MemberListItemDto[]>([]);
   readonly loading = signal(true);
+  readonly loadFailed = signal(false);
+  /** Number of the latest request; answers to older ones are dropped. */
+  private request = 0;
   readonly status = signal<StatusFilter>('all');
   readonly roleFilter = signal<MemberRole | null>(null);
 
   readonly searchControl = new FormControl('', { nonNullable: true });
-  private readonly searchSignal = toSignal(
-    this.searchControl.valueChanges.pipe(debounceTime(200)),
-    { initialValue: '' }
-  );
 
   readonly availableRoles = MEMBER_ROLES;
+
+  readonly visibleMembers = computed(() => {
+    const status = this.status();
+    return status === 'all'
+      ? this.members()
+      : this.members().filter(m => m.isActive === (status === 'active'));
+  });
 
   readonly counts = computed(() => {
     const all = this.members();
@@ -77,19 +91,13 @@ export class MembersListComponent {
   constructor() {
     void this.reload();
 
-    // Reload on search term change (debounced).
-    toSignal(
-      this.searchControl.valueChanges.pipe(debounceTime(250)),
-      { initialValue: '' }
-    );
     this.searchControl.valueChanges
-      .pipe(debounceTime(250))
+      .pipe(debounceTime(250), takeUntilDestroyed())
       .subscribe(() => void this.reload());
   }
 
   setStatus(status: StatusFilter): void {
     this.status.set(status);
-    void this.reload();
   }
 
   setRole(role: MemberRole | null): void {
@@ -145,6 +153,8 @@ export class MembersListComponent {
 
   async toggleActive(m: MemberListItemDto): Promise<void> {
     const nextValue = !m.isActive;
+    if (!nextValue && !await confirmDeactivation(this.dialog, m)) return;
+
     try {
       const updated = await firstValueFrom(this.api.setActive(m.id, nextValue));
       this.applyUpdate(updated);
@@ -220,17 +230,21 @@ export class MembersListComponent {
   }
 
   async reload(): Promise<void> {
+    const request = ++this.request;
     this.loading.set(true);
+    this.loadFailed.set(false);
     try {
-      const status = this.status();
       const list = await firstValueFrom(this.api.list({
-        search: this.searchSignal() || undefined,
-        status: status === 'all' ? undefined : status,
+        search: this.searchControl.value || undefined,
         role: this.roleFilter() ?? undefined
       }));
+      if (request !== this.request) return;
       this.members.set(list);
-    } finally {
-      this.loading.set(false);
+    } catch {
+      if (request !== this.request) return;
+      this.members.set([]);
+      this.loadFailed.set(true);
     }
+    this.loading.set(false);
   }
 }

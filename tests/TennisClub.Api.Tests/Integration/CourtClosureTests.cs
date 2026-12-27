@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using TennisClub.Api.Common.Time;
 using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Domain.Enums;
+using TennisClub.Api.Features.CourtBlocks.List;
 using TennisClub.Api.Tests.TestInfrastructure;
 
 namespace TennisClub.Api.Tests.Integration;
@@ -74,6 +75,33 @@ public class CourtClosureTests(PostgresFixture sql) : IAsyncLifetime
         response.StatusCode.Should().Be(HttpStatusCode.Created,
             await response.Content.ReadAsStringAsync());
         (await StatusOfAsync(played)).Should().Be(ReservationStatus.Active);
+    }
+
+    [Fact]
+    public async Task List_TellsOneOffBlocksOnAllCourtsFromWeeklySeries()
+    {
+        var today = ClubTimeZone.LocalDate(DateTimeOffset.UtcNow);
+        (await _admin.PostAsJsonAsync("/api/court-blocks", new
+        {
+            courtId = 0, allCourts = true, startsAt = InHours(24), endsAt = InHours(26),
+            reason = "Turnier", forceCancelConflicts = false
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+        // Two dates are over and no longer listed, only the last one is left.
+        (await _admin.PostAsJsonAsync("/api/court-blocks/series", new
+        {
+            courtId = 0, allCourts = true, weekday = (int)today.AddDays(1).DayOfWeek,
+            startTime = "08:00:00", endTime = "09:00:00",
+            startDate = today.AddDays(-13), endDate = today.AddDays(1),
+            reason = "Training", forceCancelConflicts = false
+        })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var blocks = await _admin.GetFromJsonAsync<List<CourtBlockListItemDto>>("/api/court-blocks");
+
+        var courts = _env.CourtIds.Count();
+        blocks!.Where(b => b.Reason == "Turnier").Should().HaveCount(courts)
+            .And.OnlyContain(b => b.SeriesId != null && b.SeriesDates == 1);
+        blocks!.Where(b => b.Reason == "Training").Should().HaveCount(courts)
+            .And.OnlyContain(b => b.SeriesId != null && b.SeriesDates == 3);
     }
 
     // --- deactivating a court

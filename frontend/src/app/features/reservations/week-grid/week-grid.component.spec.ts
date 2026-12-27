@@ -1,6 +1,9 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { addDays, startOfDay } from 'date-fns';
+import { of } from 'rxjs';
 
 import { appConfig } from '../../../app.config';
 import { toIsoDate } from '../../../shared/utils/date-format';
@@ -20,6 +23,8 @@ describe('WeekGridComponent', () => {
 
   interface Day {
     failing?: string;
+    /** Requests that stay unanswered. */
+    pending?: string;
     /** [from, to] in hours. */
     bookings?: [number, number][];
     blocks?: [number, number][];
@@ -29,7 +34,8 @@ describe('WeekGridComponent', () => {
   /** Answers everything the grid has requested. Open 10:00-18:00. */
   async function answer(fixture: ComponentFixture<WeekGridComponent>, day: Day): Promise<void> {
     await settle();
-    for (const req of TestBed.inject(HttpTestingController).match(() => true)) {
+    const answered = (r: { url: string }) => !day.pending || !r.url.endsWith(day.pending);
+    for (const req of TestBed.inject(HttpTestingController).match(answered)) {
       const url = req.request.url;
       if (req.cancelled) continue;
       if (day.failing && url.endsWith(day.failing)) {
@@ -72,6 +78,20 @@ describe('WeekGridComponent', () => {
     localStorage.clear();
     Element.prototype.scrollIntoView ??= () => undefined;
   });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Before opening time, so that every slot of the day can still be booked. */
+  function startAtSeven(): void {
+    const seven = new Date();
+    seven.setHours(7, 0, 0, 0);
+    vi.useFakeTimers({ toFake: ['Date'], now: seven });
+  }
+
+  const freeSlots = (f: ComponentFixture<WeekGridComponent>) =>
+    f.componentInstance.grid().flat().filter(c => c.state === 'free').length;
 
   it('shows exactly the opening hours when all bookings lie within', async () => {
     const fixture = await render({ bookings: [[12, 14]] });
@@ -129,5 +149,88 @@ describe('WeekGridComponent', () => {
 
     expect(page.textContent).not.toContain('konnte nicht geladen werden');
     expect(placed(fixture)).toEqual(['12:00+1']);
+  });
+
+  describe.each(['/reservations/week', '/court-blocks/week'])('without %s', url => {
+    beforeEach(startAtSeven);
+
+    it('reports the failure instead of showing free courts', async () => {
+      const fixture = await render({ failing: url });
+      const page = fixture.nativeElement as HTMLElement;
+      expect(page.textContent).toContain('konnte nicht geladen werden');
+      expect(page.querySelectorAll('.slot').length).toBe(0);
+
+      [...page.querySelectorAll('button')]
+        .find(b => b.textContent!.includes('Erneut versuchen'))!.click();
+      await answer(fixture, { bookings: [[12, 13]], blocks: [[14, 16]] });
+
+      expect(page.textContent).not.toContain('konnte nicht geladen werden');
+      expect(placed(fixture)).toEqual(['12:00+1', '14:00+2']);
+      expect(freeSlots(fixture)).toBe(8);
+    });
+
+    it('calls no slot free while waiting', async () => {
+      const fixture = await render({ pending: url });
+      const page = fixture.nativeElement as HTMLElement;
+      const slots = [...page.querySelectorAll<HTMLButtonElement>('.slot')];
+      expect(slots.length).toBe(8);
+      expect(slots.every(s => s.disabled && !s.textContent!.includes('Frei'))).toBe(true);
+      expect(page.textContent).toContain('Buchungen werden geladen');
+
+      await answer(fixture, {});
+      expect(freeSlots(fixture)).toBe(8);
+      expect(page.textContent).not.toContain('Buchungen werden geladen');
+    });
+  });
+
+  it('keeps today\'s bookings when the answer for a week left again comes late', async () => {
+    const fixture = await render({ bookings: [[12, 13]], blocks: [[14, 16]] });
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentInstance.selectDay(addDays(startOfDay(new Date()), 7));
+    await fixture.whenStable();
+    const late = http.match(() => true);
+    expect(late.length).toBe(2);
+
+    fixture.componentInstance.goToday();
+    await fixture.whenStable();
+    await answer(fixture, { bookings: [[12, 13]], blocks: [[14, 16]] });
+    late.filter(r => !r.cancelled).forEach(r => r.flush([]));
+    await settle();
+
+    expect(placed(fixture)).toEqual(['12:00+1', '14:00+2']);
+    expect(fixture.componentInstance.weekReady()).toBe(true);
+  });
+
+  describe('booking dialog', () => {
+    beforeEach(startAtSeven);
+
+    async function click(day: Day, time: string, result: unknown = { ok: true, id: 'x' }) {
+      const fixture = await render(day);
+      const open = vi.spyOn(TestBed.inject(MatDialog), 'open')
+        .mockReturnValue({ afterClosed: () => of(result) } as never);
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>(`.slot[aria-label$="um ${time}"]`)!.click();
+      return open.mock.calls[0][1]!.data as { maxSlots: number };
+    }
+
+    it.each([
+      ['10:00', 4], // nothing in the way: the configured maximum
+      ['12:00', 2], // booked from 14:00
+      ['13:00', 1],
+      ['16:00', 2], // closing time 18:00
+      ['17:00', 1]
+    ])('at %s offers at most %i slots', async (time, maxSlots) => {
+      expect((await click({ bookings: [[14, 15]] }, time)).maxSlots).toBe(maxSlots);
+    });
+
+    it('stops at a block', async () => {
+      expect((await click({ blocks: [[11, 12]] }, '10:00')).maxSlots).toBe(1);
+    });
+
+    it('refreshes the week after closing without a booking', async () => {
+      await click({}, '10:00', null);
+      const urls = TestBed.inject(HttpTestingController).match(() => true).map(r => r.request.url);
+      expect(urls.map(u => u.split('/api')[1])).toEqual(['/reservations/week', '/court-blocks/week']);
+    });
   });
 });

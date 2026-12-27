@@ -19,6 +19,8 @@
       <mat-spinner diameter="32" />
       <p>Sperren werden geladen…</p>
     </div>
+  } @else if (loadFailed()) {
+    <app-load-error message="Die Platzsperren konnten nicht geladen werden." (retry)="load()" />
   } @else if (rows().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_available</mat-icon>
@@ -45,13 +47,9 @@
                 <div class="time">{{ row.timeRange }}</div>
               </td>
               <td>
-                @if (row.isSeriesMember) {
-                  <span class="badge badge--series">
-                    Wöchentlich · {{ row.seriesOccurrences }} Termine
-                  </span>
-                } @else {
-                  <span class="badge">Einmalig</span>
-                }
+                <span class="badge" [class.badge--series]="row.kind === 'weekly'">
+                  {{ row.frequency }}
+                </span>
               </td>
               <td>{{ row.block.reason }}</td>
               <td class="actions-col">
@@ -63,14 +61,18 @@
                 >
                   <mat-icon fontSet="material-symbols-outlined">delete</mat-icon>
                 </button>
-                @if (row.isSeriesMember) {
+                @if (row.kind !== 'single') {
+                  @let label = row.kind === 'weekly' ? 'Serie entfernen' : 'Auf allen Plätzen entfernen';
                   <button
                     mat-icon-button
                     type="button"
-                    aria-label="Serie entfernen"
-                    (click)="deleteSeries(row)"
+                    [attr.aria-label]="label"
+                    [attr.title]="label"
+                    (click)="deleteGroup(row)"
                   >
-                    <mat-icon fontSet="material-symbols-outlined">event_repeat</mat-icon>
+                    <mat-icon fontSet="material-symbols-outlined">
+                      {{ row.kind === 'weekly' ? 'event_repeat' : 'delete_sweep' }}
+                    </mat-icon>
                   </button>
                 }
               </td>

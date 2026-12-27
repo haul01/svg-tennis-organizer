@@ -32,11 +32,13 @@ public sealed class CancelReservationHandler(
             return Result.Invalid("Diese Buchung ist bereits storniert.");
 
         var settings = await db.SystemSettings.FirstAsync(ct);
-        var hoursUntilStart = (reservation.StartsAt - time.GetUtcNow()).TotalHours;
-        if (hoursUntilStart < settings.MinCancellationHours)
+        var hours = settings.MinCancellationHours;
+        var untilStart = reservation.StartsAt - time.GetUtcNow();
+        if (untilStart < TimeSpan.FromHours(hours))
         {
-            return Result.Invalid(
-                $"Stornierung nur bis {settings.MinCancellationHours} Stunden vor Beginn möglich.");
+            return Result.Invalid(untilStart <= TimeSpan.Zero
+                ? "Die Buchung hat bereits begonnen und kann nicht mehr storniert werden."
+                : $"Stornierung nur bis {(hours == 1 ? "1 Stunde" : $"{hours} Stunden")} vor Beginn möglich.");
         }
 
         reservation.Status = ReservationStatus.Cancelled;
