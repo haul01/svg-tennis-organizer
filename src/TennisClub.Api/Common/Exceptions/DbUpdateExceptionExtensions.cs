@@ -16,4 +16,11 @@ public static class DbUpdateExceptionExtensions
         return pg.SqlState is PostgresErrorCodes.UniqueViolation
             or PostgresErrorCodes.ExclusionViolation;
     }
+
+    /// <summary>
+    /// Detects PostgreSQL's deadlock detector aborting this transaction
+    /// (40P01). The other participant keeps running and usually commits.
+    /// </summary>
+    public static bool IsDeadlock(this DbUpdateException ex) =>
+        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected };
 }
