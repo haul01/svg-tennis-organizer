@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TennisClub.Api.Infrastructure.Email;
 
 namespace TennisClub.Api.Tests.TestInfrastructure;
 
@@ -12,6 +15,9 @@ namespace TennisClub.Api.Tests.TestInfrastructure;
 public sealed class ApiTestFactory(string connectionString)
     : WebApplicationFactory<Program>
 {
+    /// <summary>Everything the API sent. Mails go out in the background.</summary>
+    public CollectingEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -24,5 +30,6 @@ public sealed class ApiTestFactory(string connectionString)
         builder.UseSetting("Jwt:RefreshTokenDays", "7");
 
         builder.ConfigureLogging(log => log.ClearProviders());
+        builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
     }
 }

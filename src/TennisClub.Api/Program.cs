@@ -128,6 +128,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = "email",
             RoleClaimType = "role"
         };
+
+        opts.Events = new JwtBearerEvents { OnTokenValidated = CurrentMemberCheck.RunAsync };
     });
 
 builder.Services.AddAuthorization(opts =>
