@@ -11,7 +11,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { firstValueFrom } from 'rxjs';
 
 import { MembersApi } from '../../../core/api/members.api';
-import { MEMBER_ROLES, MemberDetailDto, MemberRole } from '../../../core/models/member.model';
+import { CreatedMemberDto, MEMBER_ROLES, MemberRole } from '../../../core/models/member.model';
 import { validationFailures } from '../../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 
@@ -34,7 +34,7 @@ import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 export class CreateMemberDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(MembersApi);
-  private readonly ref = inject(MatDialogRef<CreateMemberDialogComponent, MemberDetailDto | null>);
+  private readonly ref = inject(MatDialogRef<CreateMemberDialogComponent, CreatedMemberDto | null>);
 
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);

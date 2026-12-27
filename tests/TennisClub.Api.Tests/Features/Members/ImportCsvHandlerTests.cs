@@ -3,6 +3,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Features.Auth.Shared;
@@ -33,9 +34,11 @@ public class ImportCsvHandlerTests : IAsyncLifetime
         var createHandler = new CreateMemberHandler(
             sp.GetRequiredService<UserManager<Member>>(),
             sp.GetRequiredService<EmailQueue>(),
+            sp.GetRequiredService<EmailDelivery>(),
             sp.GetRequiredService<EmailTemplateRenderer>(),
             Options.Create(new FrontendSettings { BaseUrl = "http://localhost:4200" }),
-            _host.Time);
+            _host.Time,
+            NullLogger<CreateMemberHandler>.Instance);
 
         return new ImportCsvHandler(
             sp.GetRequiredService<UserManager<Member>>(),

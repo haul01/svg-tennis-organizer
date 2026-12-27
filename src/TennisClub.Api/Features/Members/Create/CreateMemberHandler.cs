@@ -5,7 +5,6 @@ using Microsoft.Extensions.Options;
 using TennisClub.Api.Common.Results;
 using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Features.Auth.Shared;
-using TennisClub.Api.Features.Members.Shared;
 using TennisClub.Api.Infrastructure.Email;
 
 namespace TennisClub.Api.Features.Members.Create;
@@ -13,12 +12,14 @@ namespace TennisClub.Api.Features.Members.Create;
 public sealed class CreateMemberHandler(
     UserManager<Member> users,
     EmailQueue email,
+    EmailDelivery delivery,
     EmailTemplateRenderer templates,
     IOptions<FrontendSettings> frontend,
-    TimeProvider time)
+    TimeProvider time,
+    ILogger<CreateMemberHandler> log)
 {
-    public async Task<Result<MemberDetailDto>> HandleAsync(
-        CreateMemberRequest req, CancellationToken ct)
+    public async Task<Result<CreatedMemberDto>> HandleAsync(
+        CreateMemberRequest req, bool waitForMail, CancellationToken ct)
     {
         var member = new Member
         {
@@ -51,7 +52,9 @@ public sealed class CreateMemberHandler(
         var setPasswordUrl = $"{frontend.Value.BaseUrl.TrimEnd('/')}" +
                              $"/set-password?email={encodedEmail}&token={encodedToken}";
 
-        // Best-effort: a failed mail must not undo the member creation.
+        // A failed mail must not undo the member creation, but the admin has
+        // to know: without the link the member cannot sign in.
+        EmailOutcome mail;
         try
         {
             var rendered = await templates.RenderEmailAsync("welcome", new
@@ -60,15 +63,27 @@ public sealed class CreateMemberHandler(
                 SetPasswordUrl = setPasswordUrl
             }, ct);
 
-            await email.EnqueueAsync(
-                new EmailMessage(member.Email!, "Willkommen bei SVG Tennis",
-                    rendered.Html, rendered.Plain),
-                ct);
-        }
-        catch { /* dispatcher logs the failure */ }
+            var message = new EmailMessage(member.Email!, "Willkommen bei SVG Tennis",
+                rendered.Html, rendered.Plain);
 
-        return Result.Success(new MemberDetailDto(
+            if (waitForMail)
+            {
+                mail = await delivery.DeliverAsync(message, CancellationToken.None);
+            }
+            else
+            {
+                await email.EnqueueAsync(message, ct);
+                mail = EmailOutcome.Queued;
+            }
+        }
+        catch (Exception ex)
+        {
+            log.LogError(ex, "Welcome mail for {Email} could not be prepared", member.Email);
+            mail = EmailOutcome.Rejected;
+        }
+
+        return Result.Success(new CreatedMemberDto(
             member.Id, member.Email!, member.FirstName, member.LastName,
-            req.Role, member.IsActive, member.CreatedAt));
+            req.Role, member.IsActive, member.CreatedAt, mail));
     }
 }

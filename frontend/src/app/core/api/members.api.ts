@@ -4,7 +4,9 @@ import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import {
+  CreatedMemberDto,
   CreateMemberRequest,
+  EmailOutcome,
   ListMembersOptions,
   MemberDetailDto,
   MemberListItemDto,
@@ -29,8 +31,8 @@ export class MembersApi {
     return this.http.get<MemberDetailDto>(`${this.baseUrl}/${id}`);
   }
 
-  create(req: CreateMemberRequest): Observable<MemberDetailDto> {
-    return this.http.post<MemberDetailDto>(this.baseUrl, req);
+  create(req: CreateMemberRequest): Observable<CreatedMemberDto> {
+    return this.http.post<CreatedMemberDto>(this.baseUrl, req);
   }
 
   update(id: string, req: UpdateMemberRequest): Observable<MemberDetailDto> {
@@ -44,8 +46,8 @@ export class MembersApi {
     );
   }
 
-  triggerPasswordReset(id: string): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/${id}/reset-password`, {});
+  triggerPasswordReset(id: string): Observable<{ mail: EmailOutcome }> {
+    return this.http.post<{ mail: EmailOutcome }>(`${this.baseUrl}/${id}/reset-password`, {});
   }
 
   changeRole(id: string, role: MemberRole): Observable<MemberDetailDto> {

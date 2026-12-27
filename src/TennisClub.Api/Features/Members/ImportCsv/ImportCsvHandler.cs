@@ -87,7 +87,9 @@ public sealed class ImportCsvHandler(
                 continue;
             }
 
-            var result = await createHandler.HandleAsync(req, ct);
+            // Waiting for one mail after the other would take minutes for a
+            // long list, so these go out in the background.
+            var result = await createHandler.HandleAsync(req, waitForMail: false, ct);
 
             if (result.IsSuccess)
             {
