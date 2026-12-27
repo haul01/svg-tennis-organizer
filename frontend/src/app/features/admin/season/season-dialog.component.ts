@@ -140,7 +140,21 @@ function seasonRangeValidator(group: AbstractControl): ValidationErrors | null {
 
   const errors: ValidationErrors = {};
   if (start && end && end < start) errors['dateOrder'] = true;
-  // "HH:mm" strings compare correctly as text.
-  if (opening && closing && closing <= opening) errors['timeOrder'] = true;
+  if (opening && closing) {
+    const slot = group.get('slotDurationMinutes')?.value as number;
+    // "HH:mm" strings compare correctly as text.
+    if (closing <= opening) errors['timeOrder'] = true;
+    else if (slot > minutes(closing) - minutes(opening)) errors['noSlot'] = true;
+  }
   return Object.keys(errors).length > 0 ? errors : null;
+}
+
+function minutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function padTime(hhmm: string): string {
+  // Native <input type="time"> emits "HH:mm"; the backend expects "HH:mm:ss".
+  return hhmm.length === 5 ? `${hhmm}:00` : hhmm;
 }
