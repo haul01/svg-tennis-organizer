@@ -52,7 +52,9 @@ import { ReservationsService } from '../reservations.service';
 // on top of the slot layer (z-index) and visually cover the slots
 // underneath, so multi-slot bookings appear as one continuous block.
 
-type SlotState = 'free' | 'past' | 'guest-blocked';
+// 'closed' marks rows outside the opening hours. They only exist to give a
+// place to bookings made before the hours were shortened.
+type SlotState = 'free' | 'past' | 'guest-blocked' | 'closed';
 
 interface SlotCell {
   state: SlotState;
@@ -103,6 +105,8 @@ export class WeekGridComponent {
   readonly settings = signal<PublicSettingsDto | null>(null);
   readonly blocks = signal<CourtBlockDto[]>([]);
   readonly bootstrapping = signal(true);
+  /** Courts, seasons or settings could not be loaded. */
+  readonly loadFailed = signal(false);
   readonly selectedDate = signal<Date>(startOfDay(new Date()));
 
   /**
@@ -166,10 +170,46 @@ export class WeekGridComponent {
   readonly hasGuestBookableCourts = computed(() =>
     this.courts().some(c => c.isGuestBookable));
 
-  readonly timeSlots = computed<string[]>(() => {
+  private readonly openSlots = computed<string[]>(() => {
     const s = this.season();
     if (!s) return [];
     return buildSlotLabels(s.openingTime, s.closingTime, s.slotDurationMinutes);
+  });
+
+  /**
+   * Row labels: the opening hours, extended up and down as far as needed to
+   * show every booking of the day. Bookings survive a change of the opening
+   * hours, so they can lie outside of them.
+   */
+  readonly timeSlots = computed<string[]>(() => {
+    const open = this.openSlots();
+    const season = this.season();
+    if (!season || open.length === 0) return open;
+
+    const step = season.slotDurationMinutes;
+    const dayStart = startOfDay(this.selectedDate());
+    const dayEnd = endOfDay(dayStart);
+    const onDay = this.weekReservations()
+      .map(r => ({ starts: new Date(r.startsAt), ends: new Date(r.endsAt) }))
+      .filter(r => r.starts < dayEnd && r.ends > dayStart);
+
+    let first = toMinutes(open[0]);
+    let end = toMinutes(open[open.length - 1]) + step;
+    const before: string[] = [];
+    const after: string[] = [];
+    for (const r of onDay) {
+      const from = r.starts <= dayStart ? 0 : minutesOfDay(r.starts);
+      const to = r.ends >= dayEnd ? MINUTES_PER_DAY : minutesOfDay(r.ends);
+      while (first > from && first - step >= 0) {
+        first -= step;
+        before.unshift(toLabel(first));
+      }
+      while (end < to && end < MINUTES_PER_DAY) {
+        after.push(toLabel(end));
+        end += step;
+      }
+    }
+    return [...before, ...open, ...after];
   });
 
   /** Slot-state grid per (row x court). Booking-agnostic. */
@@ -181,6 +221,7 @@ export class WeekGridComponent {
     const day = this.selectedDate();
     const now = new Date();
     const labels = this.timeSlots();
+    const open = new Set(this.openSlots());
     const slotMinutes = season.slotDurationMinutes;
     const guest = this.isGuest();
 
@@ -192,11 +233,13 @@ export class WeekGridComponent {
       const inPast = rowEnd <= now;
 
       return courts.map<SlotCell>(court => {
-        const state: SlotState = inPast
-          ? 'past'
-          : guest && !court.isGuestBookable
-            ? 'guest-blocked'
-            : 'free';
+        const state: SlotState = !open.has(label)
+          ? 'closed'
+          : inPast
+            ? 'past'
+            : guest && !court.isGuestBookable
+              ? 'guest-blocked'
+              : 'free';
         return {
           state,
           startsAt: rowStart,
@@ -244,10 +287,13 @@ export class WeekGridComponent {
       const courtCol = courtColById.get(courtId);
       if (courtCol === undefined) return;
       if (ends <= dayStart || starts >= dayEnd) return;
+      // Over before the first row (a block outside the opening hours).
+      // Without this it would be drawn onto the first slot.
+      if (rowStarts.length === 0 || ends <= rowStarts[0]) return;
 
       // First slot row that the booking enters - any slot whose end is
       // after `starts` works. Clamps to row 0 when the booking begins
-      // before the visible day.
+      // before the first row.
       let rowStart = -1;
       for (let i = 0; i < rowStarts.length; i++) {
         const slotEnd = new Date(rowStarts[i].getTime() + slotMinutes * 60_000);
@@ -313,7 +359,7 @@ export class WeekGridComponent {
   private readonly dayTabs = viewChildren<ElementRef<HTMLElement>>('dayTab');
 
   constructor() {
-    // One-shot bootstrap of courts + season + settings.
+    // Courts + seasons + settings; repeated only by retry().
     void this.bootstrap();
 
     // Reload reservations + blocks only when the calendar week changes.
@@ -369,6 +415,8 @@ export class WeekGridComponent {
         return `Platz ${cell.courtId} um ${label} ist für Gäste nicht buchbar`;
       case 'past':
         return `Vergangener Slot: Platz ${cell.courtId} um ${label}`;
+      case 'closed':
+        return `Außerhalb der Öffnungszeiten: Platz ${cell.courtId} um ${label}`;
     }
   }
 
@@ -378,6 +426,14 @@ export class WeekGridComponent {
 
   goToday(): void {
     this.selectedDate.set(startOfDay(new Date()));
+  }
+
+  /** Loads everything again after a failed start (server asleep, offline). */
+  retry(): void {
+    const weekStart = new Date(this.selectedWeekStartMs());
+    void this.bootstrap();
+    void this.reservations.loadWeek(weekStart);
+    void this.loadBlocksForWeek(weekStart);
   }
 
   onSlotClick(cell: SlotCell): void {
@@ -459,6 +515,8 @@ export class WeekGridComponent {
   }
 
   private async bootstrap(): Promise<void> {
+    this.bootstrapping.set(true);
+    this.loadFailed.set(false);
     try {
       const [courts, seasons, settings] = await Promise.all([
         firstValueFrom(this.courtsApi.list()),
@@ -468,22 +526,39 @@ export class WeekGridComponent {
       this.courts.set(courts);
       this.seasons.set(seasons);
       this.settings.set(settings);
+    } catch {
+      // Must not fall through to "no season": that would tell members the
+      // club is closed when only the server is unreachable.
+      this.loadFailed.set(true);
     } finally {
       this.bootstrapping.set(false);
     }
   }
 }
 
+const MINUTES_PER_DAY = 24 * 60;
+
 function buildSlotLabels(openingTime: string, closingTime: string, slotMinutes: number): string[] {
-  const [oh, om] = openingTime.split(':').map(Number);
-  const [ch, cm] = closingTime.split(':').map(Number);
-  const openMinutes = oh * 60 + om;
-  const closeMinutes = ch * 60 + cm;
+  const closeMinutes = toMinutes(closingTime);
   const slots: string[] = [];
-  for (let t = openMinutes; t + slotMinutes <= closeMinutes; t += slotMinutes) {
-    const h = Math.floor(t / 60).toString().padStart(2, '0');
-    const m = (t % 60).toString().padStart(2, '0');
-    slots.push(`${h}:${m}`);
+  for (let t = toMinutes(openingTime); t + slotMinutes <= closeMinutes; t += slotMinutes) {
+    slots.push(toLabel(t));
   }
   return slots;
+}
+
+/** "HH:mm" or "HH:mm:ss" as minutes since midnight. */
+function toMinutes(time: string): number {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function minutesOfDay(date: Date): number {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+function toLabel(minutes: number): string {
+  const h = Math.floor(minutes / 60).toString().padStart(2, '0');
+  const m = (minutes % 60).toString().padStart(2, '0');
+  return `${h}:${m}`;
 }
