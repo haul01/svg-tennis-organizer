@@ -7,7 +7,9 @@ namespace TennisClub.Api.Features.CourtBlocks.Shared;
 
 /// <summary>
 /// Shared overlap check used by both single-block and series creation.
-/// For each block-interval, collects any overlapping ACTIVE reservation.
+/// For each block-interval, collects any overlapping ACTIVE reservation that
+/// is not over yet - a block reaching into the past must not cancel matches
+/// that were already played.
 /// Caller decides whether to fail (no forceCancel) or cancel them.
 /// </summary>
 public sealed class BlockConflictChecker(AppDbContext db)
@@ -15,7 +17,7 @@ public sealed class BlockConflictChecker(AppDbContext db)
     public sealed record BlockInterval(int CourtId, DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
     public async Task<List<Reservation>> FindConflictsAsync(
-        IReadOnlyCollection<BlockInterval> blocks, CancellationToken ct)
+        IReadOnlyCollection<BlockInterval> blocks, DateTimeOffset now, CancellationToken ct)
     {
         if (blocks.Count == 0) return [];
 
@@ -32,6 +34,7 @@ public sealed class BlockConflictChecker(AppDbContext db)
             .Include(r => r.Court)
             .Where(r => r.Status == ReservationStatus.Active
                 && courtIds.Contains(r.CourtId)
+                && r.EndsAt > now
                 && r.StartsAt < maxEnd
                 && r.EndsAt > minStart)
             .ToListAsync(ct);
@@ -41,6 +44,17 @@ public sealed class BlockConflictChecker(AppDbContext db)
             && b.StartsAt < r.EndsAt
             && b.EndsAt > r.StartsAt))];
     }
+
+    /// <summary>Everything that would be lost if the court closed now.</summary>
+    public Task<List<Reservation>> FindUpcomingAsync(
+        int courtId, DateTimeOffset now, CancellationToken ct) =>
+        db.Reservations
+            .Include(r => r.Member)
+            .Include(r => r.Court)
+            .Where(r => r.Status == ReservationStatus.Active
+                && r.CourtId == courtId
+                && r.EndsAt > now)
+            .ToListAsync(ct);
 
     public static void CancelAll(
         IEnumerable<Reservation> reservations, DateTimeOffset now)
