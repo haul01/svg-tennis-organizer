@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -54,7 +53,7 @@ export class ForgotPasswordComponent {
         // Always show the same generic confirmation (enumeration protection).
         this.submitted.set(true);
       },
-      error: (_err: HttpErrorResponse) => {
+      error: () => {
         this.submitting.set(false);
         // A genuine network/server error - the request never reached the
         // generic-success path, so it's safe (and honest) to ask for a retry.

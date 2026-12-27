@@ -30,7 +30,7 @@ export interface MembershipFeeOption {
   description?: string;
 }
 
-export const MEMBERSHIP_FEE_OPTIONS: ReadonlyArray<MembershipFeeOption> = [
+export const MEMBERSHIP_FEE_OPTIONS: readonly MembershipFeeOption[] = [
   { value: 'adult',       label: 'Erwachsene',                  description: '€ 100,-' },
   { value: 'youth',       label: 'Jugendliche bis 18 Jahre',     description: '€ 30,-' },
   { value: 'child',       label: 'Kinder / Schüler bis 14 Jahre',description: '€ 15,-' },

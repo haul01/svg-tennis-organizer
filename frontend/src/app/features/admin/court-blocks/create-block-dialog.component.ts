@@ -123,7 +123,7 @@ export class CreateBlockDialogComponent {
 
     this.submitting.set(true);
     try {
-      const response = await firstValueFrom(this.api.createOnce({
+      await firstValueFrom(this.api.createOnce({
         courtId: raw.courtId,
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),
@@ -131,10 +131,6 @@ export class CreateBlockDialogComponent {
         forceCancelConflicts,
         allCourts: raw.courtId === 0
       }));
-      if (response.cancelledReservations > 0) {
-        // Informational for the admin; UI continues to close.
-        console.info(`${response.cancelledReservations} Buchungen storniert.`);
-      }
       this.ref.close(true);
     } catch (err) {
       await this.handleCreateError(err, () => this.createOnce(true));
