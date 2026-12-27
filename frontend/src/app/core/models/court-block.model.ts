@@ -8,6 +8,15 @@ export interface CourtBlockDto {
   seriesId: string | null;
 }
 
+/** Row of the admin list. */
+export interface CourtBlockListItemDto extends CourtBlockDto {
+  /**
+   * Dates of the whole series, past ones included. A one-off block on all
+   * courts shares a seriesId too, but has a single date.
+   */
+  seriesDates: number;
+}
+
 export interface CreateCourtBlockOnceRequest {
   /** Ignored when allCourts === true. */
   courtId: number;

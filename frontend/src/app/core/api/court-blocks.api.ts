@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
   CourtBlockDto,
+  CourtBlockListItemDto,
   CreateCourtBlockOnceRequest,
   CreateCourtBlockSeriesRequest,
   CreateOnceResponse,
@@ -16,12 +17,12 @@ export class CourtBlocksApi {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${environment.apiUrl}/court-blocks`;
 
-  list(opts: { from?: string; to?: string; courtId?: number } = {}): Observable<CourtBlockDto[]> {
+  list(opts: { from?: string; to?: string; courtId?: number } = {}): Observable<CourtBlockListItemDto[]> {
     let params = new HttpParams();
     if (opts.from) params = params.set('from', opts.from);
     if (opts.to) params = params.set('to', opts.to);
     if (opts.courtId !== undefined) params = params.set('courtId', String(opts.courtId));
-    return this.http.get<CourtBlockDto[]>(this.baseUrl, { params });
+    return this.http.get<CourtBlockListItemDto[]>(this.baseUrl, { params });
   }
 
   forWeek(weekStart: Date): Observable<CourtBlockDto[]> {
