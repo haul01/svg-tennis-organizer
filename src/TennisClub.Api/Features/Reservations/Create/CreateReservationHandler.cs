@@ -78,7 +78,12 @@ public sealed class CreateReservationHandler(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation())
+        // A deadlock is the same lost race: two overlapping inserts each wait
+        // on the other's uncommitted row in the GiST exclusion check, and
+        // PostgreSQL aborts one of them with 40P01 instead of 23P01 while the
+        // other commits. This SaveChanges is a single insert, so there is no
+        // other work a deadlock could stem from.
+        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation() || ex.IsDeadlock())
         {
             return Result.Conflict(
                 "Der Slot wurde gerade von jemand anderem gebucht.");
