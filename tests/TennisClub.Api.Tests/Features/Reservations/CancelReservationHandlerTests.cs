@@ -100,4 +100,19 @@ public class CancelReservationHandlerTests
         var reloaded = await host.Db.Reservations.FindAsync(r.Id);
         reloaded!.Status.Should().Be(ReservationStatus.Active, "late cancel must not mutate state");
     }
+
+    [Fact]
+    public async Task Cancel_RunningBooking_SaysThatItHasStarted()
+    {
+        await using var host = NewHost();
+        var member = host.AddMember();
+        var r = host.AddReservation(1, member.Id,
+            Now.AddMinutes(-10), Now.AddMinutes(50));
+        var handler = new CancelReservationHandler(host.Db, host.Email, host.Templates, host.Time);
+
+        var result = await handler.HandleAsync(r.Id, member.Id, CancellationToken.None);
+
+        result.Status.Should().Be(ResultStatus.Invalid);
+        result.Error.Should().Contain("bereits begonnen").And.NotContain("Stunden");
+    }
 }
