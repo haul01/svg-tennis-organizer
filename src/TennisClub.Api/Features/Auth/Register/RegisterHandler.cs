@@ -27,15 +27,23 @@ public sealed class RegisterHandler(
     {
         var emailTrimmed = req.Email.Trim();
 
-        // If the address already exists we silently exit (caller gets the
-        // same generic 200 as for a brand-new sign-up). Re-sending a
-        // welcome mail to existing accounts would let an attacker probe
-        // membership status, so we just stop here.
+        // The caller gets the same generic 200 for a known address as for a
+        // brand-new sign-up, so nobody can probe who has an account.
         var existing = await users.FindByEmailAsync(emailTrimmed);
         if (existing is not null)
         {
             log.LogInformation(
                 "Register: address {Email} already registered, returning generic OK", emailTrimmed);
+
+            // Without a password the account was never used, most likely
+            // because the first link expired. Only the mailbox owner sees the
+            // new one. The names typed in now are ignored: anybody could have
+            // sent them.
+            if (existing.IsActive && existing.PasswordHash is null)
+            {
+                var isGuest = await users.IsInRoleAsync(existing, SeedData.GuestRole);
+                await SendWelcomeMailAsync(existing, isGuest ? "welcome-guest" : "welcome", ct);
+            }
             return;
         }
 
@@ -64,7 +72,11 @@ public sealed class RegisterHandler(
         }
 
         await users.AddToRoleAsync(member, SeedData.GuestRole);
+        await SendWelcomeMailAsync(member, "welcome-guest", ct);
+    }
 
+    private async Task SendWelcomeMailAsync(Member member, string template, CancellationToken ct)
+    {
         var token = await users.GeneratePasswordResetTokenAsync(member);
         var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
         var encodedEmail = Uri.EscapeDataString(member.Email!);
@@ -75,7 +87,7 @@ public sealed class RegisterHandler(
         // account. The dispatcher logs its own errors.
         try
         {
-            var rendered = await templates.RenderEmailAsync("welcome-guest", new
+            var rendered = await templates.RenderEmailAsync(template, new
             {
                 FirstName = member.FirstName,
                 SetPasswordUrl = setPasswordUrl

@@ -56,6 +56,8 @@ export class SetPasswordComponent {
   readonly currentYear = new Date().getFullYear();
 
   readonly missingTokenOrEmail = computed(() => !this.email() || !this.token());
+  private readonly linkRejected = signal(false);
+  readonly needsNewLink = computed(() => this.missingTokenOrEmail() || this.linkRejected());
 
   toggleNewPwVisibility(): void {
     this.newPwVisible.update(v => !v);
@@ -73,6 +75,7 @@ export class SetPasswordComponent {
 
     this.submitting.set(true);
     this.errorMessage.set(null);
+    this.linkRejected.set(false);
 
     const { newPassword } = this.form.getRawValue();
     this.auth.resetPassword(this.email(), this.token(), newPassword).subscribe({
@@ -85,8 +88,12 @@ export class SetPasswordComponent {
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
-        const fallback = 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.';
-        this.errorMessage.set(err.error?.error ?? validationFailures(err)[0]?.message ?? fallback);
+        const reason = validationFailures(err)[0]?.message;
+        // A 400 that does not complain about the password is about the link.
+        this.linkRejected.set(err.status === 400 && !reason);
+        this.errorMessage.set(err.status === 400
+          ? reason ?? 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.'
+          : 'Das Passwort konnte nicht gesetzt werden. Bitte versuche es in einem Moment erneut.');
       }
     });
   }

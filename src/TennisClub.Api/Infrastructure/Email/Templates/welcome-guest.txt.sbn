@@ -8,8 +8,8 @@ ersten Mal anzumelden:
 {{ set_password_url }}
 
 Der Link ist 24 Stunden gültig. Falls du dich nicht selbst registriert
-hast, ignoriere diese Nachricht — wir haben dir nichts eingerichtet
-ohne deinen Klick.
+hast, ignoriere diese Nachricht. Solange kein Passwort gesetzt ist, kann
+sich niemand mit dem Konto anmelden.
 
 Hinweis: Als Gast kannst du eine Auswahl unserer Plätze buchen. Falls
 du häufiger spielen möchtest, freuen wir uns auf deine
