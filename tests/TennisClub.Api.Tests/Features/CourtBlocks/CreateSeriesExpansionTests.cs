@@ -5,14 +5,17 @@ using TennisClub.Api.Features.CourtBlocks.CreateSeries;
 namespace TennisClub.Api.Tests.Features.CourtBlocks;
 
 /// <summary>
-/// Regression cover for the bug where weekly series blocks stored the
-/// admin's Austrian wall-clock time as UTC (TimeSpan.Zero), shifting every
-/// block 1-2h off the intended slot and drifting across DST.
+/// Regression cover for two bugs in weekly series expansion:
+/// 1. Austrian wall-clock time was stored as UTC (TimeSpan.Zero), shifting
+///    every block 1-2h off the intended slot and drifting across DST.
+/// 2. The fix for (1) emitted +01:00/+02:00 offsets, which Npgsql rejects
+///    for timestamptz, so creating a series failed with HTTP 500.
+/// Intervals must therefore be the correct local instant, expressed in UTC.
 /// </summary>
 public class CreateSeriesExpansionTests
 {
     [Fact]
-    public void ExpandSeries_StoresAustrianWallClockAsLocalInstant_NotUtc()
+    public void ExpandSeries_StoresAustrianWallClockAsUtcInstant()
     {
         // Mondays 18:00-19:00 local across two summer weeks (CEST, +02:00).
         var req = new CreateSeriesRequest(
@@ -30,8 +33,10 @@ public class CreateSeriesExpansionTests
         intervals.Should().HaveCount(2);
         foreach (var i in intervals)
         {
-            // Vienna 18:00 == 16:00Z in summer. The old code wrote 18:00Z.
-            i.StartsAt.Offset.Should().Be(TimeSpan.FromHours(2));
+            // Npgsql requires offset 0 for timestamptz parameters.
+            i.StartsAt.Offset.Should().Be(TimeSpan.Zero);
+            i.EndsAt.Offset.Should().Be(TimeSpan.Zero);
+            // Vienna 18:00 == 16:00Z in summer. The original bug wrote 18:00Z.
             i.StartsAt.UtcDateTime.TimeOfDay.Should().Be(TimeSpan.FromHours(16));
             ClubTimeZone.LocalTimeOfDay(i.StartsAt).Should().Be(new TimeOnly(18, 0));
             ClubTimeZone.LocalTimeOfDay(i.EndsAt).Should().Be(new TimeOnly(19, 0));
@@ -56,9 +61,12 @@ public class CreateSeriesExpansionTests
         var intervals = CreateSeriesHandler.ExpandSeries(req, [1]);
 
         intervals.Should().HaveCount(2);
-        intervals[0].StartsAt.Offset.Should().Be(TimeSpan.FromHours(2)); // 19 Oct, CEST
-        intervals[1].StartsAt.Offset.Should().Be(TimeSpan.FromHours(1)); // 26 Oct, CET
+        intervals[0].StartsAt.UtcDateTime.TimeOfDay.Should().Be(TimeSpan.FromHours(16)); // CEST
+        intervals[1].StartsAt.UtcDateTime.TimeOfDay.Should().Be(TimeSpan.FromHours(17)); // CET
         intervals.Should().AllSatisfy(i =>
-            ClubTimeZone.LocalTimeOfDay(i.StartsAt).Should().Be(new TimeOnly(18, 0)));
+        {
+            i.StartsAt.Offset.Should().Be(TimeSpan.Zero);
+            ClubTimeZone.LocalTimeOfDay(i.StartsAt).Should().Be(new TimeOnly(18, 0));
+        });
     }
 }

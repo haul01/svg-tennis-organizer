@@ -108,8 +108,12 @@ public sealed class CreateSeriesHandler(
             // so the block lands on the same local slot members book — using
             // TimeSpan.Zero here would store the time as UTC and shift the
             // block 1-2h off the intended hour.
-            var start = ClubTimeZone.ToInstant(cursor.ToDateTime(req.StartTime));
-            var end = ClubTimeZone.ToInstant(cursor.ToDateTime(req.EndTime));
+            // Normalise to UTC afterwards: Npgsql only accepts offset 0 for
+            // timestamptz, so a +01:00/+02:00 value would make both the
+            // conflict query and the INSERT throw (HTTP 500). Same instant,
+            // different representation.
+            var start = ClubTimeZone.ToInstant(cursor.ToDateTime(req.StartTime)).ToUniversalTime();
+            var end = ClubTimeZone.ToInstant(cursor.ToDateTime(req.EndTime)).ToUniversalTime();
             foreach (var cid in courtIds)
             {
                 list.Add(new BlockConflictChecker.BlockInterval(cid, start, end));
