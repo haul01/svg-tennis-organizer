@@ -61,7 +61,9 @@ export function suggestNextSeason(seasons: readonly SeasonDto[], today: Date): S
 }
 
 function bumpYears(name: string): string {
-  return name.replace(/(\d{4})(?:\/(\d{2}))?/g, (_match, year: string, short?: string) => {
+  // The lookahead keeps "2026/2027" from matching as "2026/20" + "27"; both
+  // four-digit years are then bumped on their own.
+  return name.replace(/(\d{4})(?:\/(\d{2})(?!\d))?/g, (_match, year: string, short?: string) => {
     const next = Number(year) + 1;
     return short === undefined
       ? String(next)

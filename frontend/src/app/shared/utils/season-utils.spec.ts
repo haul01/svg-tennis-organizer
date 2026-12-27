@@ -70,6 +70,12 @@ describe('season-utils', () => {
       expect(suggestNextSeason([winter], new Date()).name).toBe('Winter 2027/28');
     });
 
+    it('bumps two four-digit years independently', () => {
+      const winter = season(3, 'Winter 2026/2027', '2026-11-01', '2027-03-31');
+
+      expect(suggestNextSeason([winter], new Date()).name).toBe('Winter 2027/2028');
+    });
+
     it('proposes next summer when no season exists yet', () => {
       const late = suggestNextSeason([], new Date(2026, 11, 27));
       const early = suggestNextSeason([], new Date(2026, 1, 10));
