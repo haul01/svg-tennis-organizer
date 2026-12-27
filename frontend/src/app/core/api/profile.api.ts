@@ -3,6 +3,7 @@ import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
+import { AuthResponse } from '../models/auth-response.model';
 import {
   ChangePasswordRequest,
   ProfileDto,
@@ -22,7 +23,8 @@ export class ProfileApi {
     return this.http.put<ProfileDto>(this.baseUrl, req);
   }
 
-  changePassword(req: ChangePasswordRequest): Observable<void> {
-    return this.http.post<void>(`${this.baseUrl}/change-password`, req);
+  /** Ends all sessions of the member; the response is a new one for this device. */
+  changePassword(req: ChangePasswordRequest): Observable<AuthResponse> {
+    return this.http.post<AuthResponse>(`${this.baseUrl}/change-password`, req);
   }
 }

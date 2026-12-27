@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TennisClub.Api.Common.Results;
 using TennisClub.Api.Domain.Entities;
+using TennisClub.Api.Features.Auth.Shared;
 using TennisClub.Api.Features.Members.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 using TennisClub.Api.Infrastructure.Persistence.Seed;
@@ -65,10 +66,7 @@ public sealed class ChangeRoleHandler(
 
         // Revoke refresh tokens so the new role takes effect on the
         // very next request, not 15 minutes later when the JWT expires.
-        var now = time.GetUtcNow();
-        await db.RefreshTokens
-            .Where(t => t.MemberId == user.Id && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await MemberSessions.RevokeAllAsync(db, user.Id, time.GetUtcNow(), ct);
 
         return Result.Success(Project(user, [req.Role]));
     }

@@ -96,7 +96,11 @@ export class ProfileComponent {
     );
     ref.afterClosed().subscribe(changed => {
       if (changed) {
-        this.snackBar.open('Passwort geändert.', 'OK', { duration: 3000 });
+        this.snackBar.open(
+          'Passwort geändert. Auf anderen Geräten musst du dich neu anmelden.',
+          'OK',
+          { duration: 5000 }
+        );
       }
     });
   }
