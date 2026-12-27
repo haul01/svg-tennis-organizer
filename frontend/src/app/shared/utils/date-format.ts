@@ -1,9 +1,19 @@
-import { format } from 'date-fns';
+import { addDays, format, isSameDay } from 'date-fns';
 import { de } from 'date-fns/locale';
 
 /** Day with short weekday in the app's de-AT style, e.g. "Mo, 15.04.2026". */
 export function formatDayDate(date: Date): string {
   return format(date, 'EEEEEE, dd.MM.yyyy', { locale: de });
+}
+
+/**
+ * Sentence opener for a day: "Heute", "Morgen" or "Am Mo, 15.04.2026" -
+ * the same wording as the week grid's day tabs.
+ */
+export function relativeDayPhrase(date: Date, today: Date = new Date()): string {
+  if (isSameDay(date, today)) return 'Heute';
+  if (isSameDay(date, addDays(today, 1))) return 'Morgen';
+  return `Am ${formatDayDate(date)}`;
 }
 
 /** Plain date, e.g. "15.04.2026". */

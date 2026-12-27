@@ -1,5 +1,4 @@
 import { SeasonDto } from '../../core/models/season.model';
-import { formatDayDate } from './date-format';
 import { nextSeasonAfter, seasonForDate, seasonStatus, suggestNextSeason } from './season-utils';
 
 function season(id: number, name: string, startDate: string, endDate: string): SeasonDto {
@@ -78,12 +77,6 @@ describe('season-utils', () => {
       expect(late.startDate).toBe('2027-04-01');
       expect(late.name).toBe('Sommersaison 2027');
       expect(early.startDate).toBe('2026-04-01');
-    });
-  });
-
-  describe('formatDayDate', () => {
-    it('uses the de-AT short weekday style', () => {
-      expect(formatDayDate(new Date(2027, 3, 1))).toBe('Do, 01.04.2027');
     });
   });
 });

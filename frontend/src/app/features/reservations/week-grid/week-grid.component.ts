@@ -31,7 +31,7 @@ import { CourtBlockDto } from '../../../core/models/court-block.model';
 import { CourtDto } from '../../../core/models/court.model';
 import { SeasonDto } from '../../../core/models/season.model';
 import { PublicSettingsDto } from '../../../core/models/settings.model';
-import { formatDayDate, fromIsoDate } from '../../../shared/utils/date-format';
+import { formatDayDate, fromIsoDate, relativeDayPhrase } from '../../../shared/utils/date-format';
 import { nextSeasonAfter, seasonForDate } from '../../../shared/utils/season-utils';
 import {
   BookingDialogComponent,
@@ -113,10 +113,12 @@ export class WeekGridComponent {
 
   /** Empty-state text for a day outside every season. */
   readonly noSeasonMessage = computed(() => {
-    const next = nextSeasonAfter(this.seasons(), this.selectedDate());
+    const day = this.selectedDate();
+    const when = relativeDayPhrase(day); // "Heute" / "Morgen" / "Am Di, 29.12.2026"
+    const next = nextSeasonAfter(this.seasons(), day);
     return next
-      ? `Saison startet am ${formatDayDate(fromIsoDate(next.startDate))}. An diesem Tag sind keine Buchungen möglich.`
-      : 'Für diesen Tag ist keine Saison eingerichtet. Buchungen sind nicht möglich.';
+      ? `Saison startet am ${formatDayDate(fromIsoDate(next.startDate))}. ${when} sind keine Buchungen möglich.`
+      : `${when} ist keine Saison eingerichtet. Buchungen sind nicht möglich.`;
   });
 
   // Expose service signals to the template
