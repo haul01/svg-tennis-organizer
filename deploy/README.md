@@ -43,6 +43,15 @@ ssh pi@<host> /opt/tennisclub/deploy/update.sh
 
 Downtime wenige Sekunden, während der API-Container neu startet. Migrations werden idempotent angewandt. Die Dateien der vorigen Frontend-Version bleiben bis zum nächsten Update liegen, damit offene Tabs weiter funktionieren.
 
+## Logs
+
+```bash
+cd /opt/tennisclub/deploy
+docker compose logs --tail 100 api     # oder caddy, postgres
+```
+
+Pro Container bleiben höchstens 30 MB erhalten, ältere Einträge fallen weg. Caddy protokolliert Adressen ohne den Teil nach dem `?` und ohne Kopfzeilen, damit weder Passwort-Links noch IP-Adressen von Besuchern im Log stehen. Die API nennt bei Mails die Empfängeradresse; ohne `SMTP_HOST` steht die ganze Mail im Log, auch ein Passwort-Link.
+
 ## Mail-Versand (Brevo)
 
 Solange `SMTP_HOST` in `deploy/.env` leer ist, schreibt die API jeden

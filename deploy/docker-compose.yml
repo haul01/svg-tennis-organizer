@@ -1,8 +1,16 @@
+# Without a limit Docker keeps container logs until the disk is full.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: tennisclub-postgres
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_DB: tennisclub
       POSTGRES_USER: tennis
@@ -21,6 +29,7 @@ services:
       dockerfile: Dockerfile
     container_name: tennisclub-api
     restart: unless-stopped
+    logging: *logging
     depends_on:
       postgres:
         condition: service_healthy
@@ -72,6 +81,7 @@ services:
     image: caddy:2-alpine
     container_name: tennisclub-caddy
     restart: unless-stopped
+    logging: *logging
     ports:
       # Cloudflare Tunnel terminates TLS at the edge and forwards plain
       # HTTP to localhost:8080 here. Port 8080 (not 80) is chosen so
