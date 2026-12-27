@@ -1,3 +1,25 @@
+# Log format without personal data. The query holds the token and address of
+# password links and the names admins search for. The headers hold the
+# visitor's IP address, and as Referer the password link once more.
+(private_log) {
+	format filter {
+		wrap json
+		fields {
+			request>uri regexp \?.*$ ""
+			request>headers delete
+		}
+	}
+}
+
+{
+	# Errors, for example while the API restarts. Not part of the access log
+	# below, but they contain the same request data.
+	log default {
+		output stdout
+		import private_log
+	}
+}
+
 # Single-origin setup: Caddy serves the Angular static files and reverse
 # proxies /api/* to the dotnet API container. TLS is handled by the
 # Cloudflare Tunnel sitting in front; Caddy listens on plain HTTP and is
@@ -58,7 +80,7 @@
 
 	log {
 		output stdout
-		format json
+		import private_log
 		level INFO
 	}
 }
