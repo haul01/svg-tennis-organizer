@@ -46,5 +46,6 @@ export const routes: Routes = [
       { path: '', redirectTo: 'reservations', pathMatch: 'full' }
     ]
   },
-  { path: '**', redirectTo: '' }
+  // Absolute target: a redirect to '' stops at '/' and leaves a blank page.
+  { path: '**', redirectTo: '/reservations' }
 ];
