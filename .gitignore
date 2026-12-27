@@ -55,4 +55,5 @@ migrate.sql
 
 # Pi-deploy runtime data + secrets (never commit)
 deploy/data/
+deploy/backups/
 deploy/.env
