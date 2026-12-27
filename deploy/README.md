@@ -27,27 +27,21 @@ $EDITOR .env   # alle change_me-Werte ersetzen
 ./update.sh
 ```
 
-`update.sh` zieht git → baut Frontend → baut API-Image → bringt den Stack hoch. Erste Migration + Seed laufen automatisch beim API-Container-Start.
+`update.sh` zieht git → baut Frontend und API-Image → bringt den Stack hoch → wartet, bis die API antwortet. Erste Migration + Seed laufen automatisch beim API-Container-Start.
 
-## Tägliche Updates
+Das Startkonto (`ADMIN_EMAIL`) legt die API nur an, solange es keinen aktiven Admin gibt.
 
-```bash
-ssh pi@<host> 'cd /opt/tennisclub/deploy && ./update.sh'
-```
-
-Downtime ~10–20 s während der API-Container neu startet. Migrations werden idempotent angewandt; Seed-Helfer schreiben nichts wenn ihre Zeilen schon existieren.
-
-## API-URL für das Frontend setzen
-
-`config.js` liegt nach dem Build in `frontend/dist/frontend/browser/config.js` und wird von Caddy unhashed ausgeliefert. Default ist `apiUrl: 'http://localhost:5555/api'` für lokale Entwicklung — auf der Pi läuft alles unter einer Origin, deshalb reicht `'/api'`:
+## Updates
 
 ```bash
-cat > /opt/tennisclub/frontend/dist/frontend/browser/config.js <<'EOF'
-window.TC_CONFIG = { apiUrl: '/api' };
-EOF
+ssh pi@<host> /opt/tennisclub/deploy/update.sh
 ```
 
-Browser einmal hart neu laden (Strg+Shift+R), kein Container-Restart nötig.
+- Läuft die Datenbank, macht das Skript zuerst ein Backup.
+- Schlägt ein Build fehl, läuft die bisherige Version unverändert weiter.
+- Startet die neue API nicht, endet das Skript mit `FAILED`, dem Log der API und dem Befehl für den Weg zurück.
+
+Downtime wenige Sekunden, während der API-Container neu startet. Migrations werden idempotent angewandt. Die Dateien der vorigen Frontend-Version bleiben bis zum nächsten Update liegen, damit offene Tabs weiter funktionieren.
 
 ## Mail-Versand (Brevo)
 
@@ -93,7 +87,7 @@ Brevo stellt dafür kein Postfach bereit.
 ### 3. Stack neu starten
 
 ```bash
-ssh pi@<host> 'cd /opt/tennisclub/deploy && ./update.sh'
+ssh pi@<host> /opt/tennisclub/deploy/update.sh
 ```
 
 Die API erkennt `SMTP_HOST` und schaltet automatisch von
@@ -101,7 +95,7 @@ Die API erkennt `SMTP_HOST` und schaltet automatisch von
 
 ### 4. Smoke-Test
 
-Admin-Token besorgen (aus Browser nach Login: `localStorage.getItem('accessToken')`)
+Admin-Token besorgen (aus Browser nach Login: `localStorage.getItem('tc.accessToken')`)
 und dann:
 
 ```bash
@@ -140,23 +134,55 @@ Liefert eine `*.trycloudflare.com`-URL die bis zum Beenden gilt.
 
 ## Backups
 
-Nicht in `update.sh` enthalten — eigenes Skript unter `deploy/backup.sh` (Phase 6) oder per Cron:
-
 ```bash
-docker exec tennisclub-postgres pg_dump -U tennis tennisclub | gzip > /opt/tennisclub/data/backup-$(date +%F).sql.gz
+cd /opt/tennisclub/deploy
+./backup.sh
 ```
 
-Volumes auf der Pi:
+Das Skript speichert die Datenbank unter `deploy/backups/` und löscht Backups, die älter als 30 Tage sind. Klappt etwas nicht, endet es mit einem Fehler und hinterlässt keine halbe Datei.
+
+Jede Nacht um 3 Uhr (`crontab -e`, nachdem das Skript einmal von Hand gelaufen ist):
+
+```cron
+0 3 * * * /opt/tennisclub/deploy/backup.sh >> /opt/tennisclub/deploy/backups/backup.log 2>&1
+```
+
+Die Backups liegen auf derselben SSD wie die Datenbank. Gegen einen Defekt hilft nur eine Kopie auf einem anderen Gerät:
+
+```bash
+scp 'pi@<host>:/opt/tennisclub/deploy/backups/*.sql.gz' .
+```
+
+Einmal getrennt sichern: `deploy/.env` (Passwörter und Schlüssel, nicht im Backup enthalten).
+
+Weitere Daten auf dem Pi:
 - `deploy/data/postgres/` — DB-Daten
 - `deploy/data/dataprotection-keys/` — Reset-Token-Keys (verlierst du das, sind alle ausstehenden Reset-Links ungültig)
 - `deploy/data/caddy*/` — Caddy-Cache
 
+## Backup einspielen
+
+```bash
+cd /opt/tennisclub/deploy
+./restore.sh backups/<datei>.sql.gz
+```
+
+Das Skript lädt das Backup zuerst in eine eigene Datenbank und tauscht sie erst aus, wenn alles geklappt hat. Alles, was nach dem Backup eingetragen wurde, fehlt danach. Die ersetzten Daten bleiben bis zum nächsten Einspielen als `tennisclub_before_restore` erhalten. Backups älterer Versionen funktionieren auch: Die API holt fehlende Migrations beim Start nach.
+
+**Auf einem neuen Pi:** zuerst das Erst-Setup oben, am besten mit der gesicherten `.env`, dann `./restore.sh`.
+
 ## Rollback
 
 ```bash
-git -C /opt/tennisclub log --oneline | head
-git -C /opt/tennisclub checkout <vorheriger-sha>
-cd /opt/tennisclub/deploy && ./update.sh
+cd /opt/tennisclub/deploy
+git log --oneline | head
+./update.sh <commit>
 ```
 
-DB-Migrations sind nicht automatisch rückwärtskompatibel — vor riskanten Migrations vorher `pg_dump` machen.
+Zurück zur neuesten Version:
+
+```bash
+git checkout main && ./update.sh
+```
+
+Der Rollback ändert nur den Code. Hat das Update die Datenbank so umgebaut, dass die alte Version damit nicht mehr läuft, spiel zusätzlich das Backup ein, das `update.sh` davor gemacht hat.
