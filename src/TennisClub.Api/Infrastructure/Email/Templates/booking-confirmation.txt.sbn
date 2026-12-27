@@ -13,7 +13,13 @@ deine Reservierung ist bestätigt:
 Bitte vergiss nicht, die Gastgebühr im Vereinsheim zu entrichten.
 
 {{ end -}}
-Stornierung möglich unter „Meine Buchungen" in der App.
+{{ if can_cancel -}}
+Stornieren kannst du bis {{ cancel_until_label }}
+unter „Meine Buchungen“ in der App.
+{{- else -}}
+Diese Buchung kann nicht mehr storniert werden, weil die Stornofrist
+bereits vorbei ist.
+{{- end }}
 
 Sportliche Grüße
 Dein SVG Tennis

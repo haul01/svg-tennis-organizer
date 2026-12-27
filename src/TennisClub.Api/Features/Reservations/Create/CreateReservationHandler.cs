@@ -121,19 +121,27 @@ public sealed class CreateReservationHandler(
 
         var localStart = ClubTimeZone.LocalDateTime(r.StartsAt);
         var localEnd = ClubTimeZone.LocalDateTime(r.EndsAt);
+        var culture = System.Globalization.CultureInfo.GetCultureInfo("de-AT");
+
+        // Same limit as in CancelReservationHandler. A slot booked at short
+        // notice may already be past it.
+        var hours = await db.SystemSettings.Select(s => s.MinCancellationHours).FirstAsync(ct);
+        var cancelUntil = r.StartsAt.AddHours(-hours);
+        var localCancelUntil = ClubTimeZone.LocalDateTime(cancelUntil);
 
         var rendered = await templates.RenderEmailAsync("booking-confirmation", new
         {
             FirstName = ctx.FirstName,
             CourtName = ctx.CourtName,
-            DateLabel = localStart.ToString("dddd, d. MMMM yyyy",
-                System.Globalization.CultureInfo.GetCultureInfo("de-AT")),
+            DateLabel = localStart.ToString("dddd, d. MMMM yyyy", culture),
             TimeLabel = $"{localStart:HH:mm} – {localEnd:HH:mm} Uhr",
             HasGuest = r.HasGuest,
             GuestName = ctx.GuestName,
             // Fee-hint fires for either a Member-bringing-Gastspieler booking
             // (HasGuest) OR a Guest-role self-booking - both pay at the club.
-            IsGuestBooking = roles.Contains(SeedData.GuestRole)
+            IsGuestBooking = roles.Contains(SeedData.GuestRole),
+            CanCancel = time.GetUtcNow() < cancelUntil,
+            CancelUntilLabel = localCancelUntil.ToString("dddd, d. MMMM yyyy, HH:mm", culture) + " Uhr"
         }, ct);
 
         await email.EnqueueAsync(

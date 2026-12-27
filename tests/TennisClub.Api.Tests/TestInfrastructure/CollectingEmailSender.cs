@@ -10,8 +10,12 @@ public sealed class CollectingEmailSender : IEmailSender
 
     public IReadOnlyCollection<EmailMessage> Sent => _sent;
 
+    /// <summary>Set to make sending fail, as a mail server would.</summary>
+    public Func<EmailMessage, Exception?>? Failure { get; set; }
+
     public Task SendAsync(EmailMessage message, CancellationToken ct = default)
     {
+        if (Failure?.Invoke(message) is { } error) return Task.FromException(error);
         _sent.Enqueue(message);
         return Task.CompletedTask;
     }

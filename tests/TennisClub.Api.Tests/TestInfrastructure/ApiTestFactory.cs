@@ -28,6 +28,7 @@ public sealed class ApiTestFactory(string connectionString)
         builder.UseSetting("Jwt:SigningKey", "integration-test-signing-key-at-least-32-chars-long!");
         builder.UseSetting("Jwt:AccessTokenMinutes", "15");
         builder.UseSetting("Jwt:RefreshTokenDays", "7");
+        builder.UseSetting("MembershipApplications:NotificationEmail", "verein@club.test");
 
         builder.ConfigureLogging(log => log.ClearProviders());
         builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender>(Emails));
