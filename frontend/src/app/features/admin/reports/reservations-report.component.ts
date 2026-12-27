@@ -22,6 +22,7 @@ import { CourtsApi } from '../../../core/api/courts.api';
 import { ReportsApi } from '../../../core/api/reports.api';
 import { CourtDto } from '../../../core/models/court.model';
 import { ReservationReportItemDto } from '../../../core/models/report.model';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
 import { ReservationStatus } from '../../reservations/reservation.model';
 
 type StatusFilterValue = 'all' | 'active' | 'cancelled';
@@ -32,6 +33,7 @@ type StatusFilterValue = 'all' | 'active' | 'cancelled';
   imports: [
     CommonModule,
     ReactiveFormsModule,
+    LoadErrorComponent,
     MatButtonModule,
     MatDatepickerModule,
     MatFormFieldModule,
@@ -49,6 +51,7 @@ export class ReservationsReportComponent {
   private readonly courtsApi = inject(CourtsApi);
 
   readonly loading = signal(true);
+  readonly loadFailed = signal(false);
   readonly courts = signal<CourtDto[]>([]);
 
   readonly items = signal<ReservationReportItemDto[]>([]);
@@ -137,8 +140,9 @@ export class ReservationsReportComponent {
     await this.load();
   }
 
-  private async load(): Promise<void> {
+  async load(): Promise<void> {
     this.loading.set(true);
+    this.loadFailed.set(false);
     try {
       const raw = this.form.getRawValue();
       const status = raw.status === 'active'
@@ -158,6 +162,9 @@ export class ReservationsReportComponent {
       }));
       this.items.set(result.items);
       this.totalCount.set(result.totalCount);
+    } catch {
+      this.items.set([]);
+      this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
     }

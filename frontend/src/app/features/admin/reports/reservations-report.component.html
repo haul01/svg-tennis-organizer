@@ -79,6 +79,8 @@
       <mat-spinner diameter="32" />
       <p>Buchungen werden geladen…</p>
     </div>
+  } @else if (loadFailed()) {
+    <app-load-error message="Die Buchungen konnten nicht geladen werden." (retry)="load()" />
   } @else if (items().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_busy</mat-icon>
