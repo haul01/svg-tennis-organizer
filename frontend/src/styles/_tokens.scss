@@ -49,8 +49,24 @@
   --tc-shadow-overlay: 0 8px 24px rgba(10, 25, 47, 0.16);
 
   // Typography scale (Lexend headlines, Inter body)
-  --tc-font-headline: 'Lexend', 'Inter', system-ui, sans-serif;
-  --tc-font-body: 'Inter', system-ui, sans-serif;
+  --tc-font-headline: 'Lexend Variable', 'Inter Variable', system-ui, sans-serif;
+  --tc-font-body: 'Inter Variable', system-ui, sans-serif;
+}
+
+// Centred card of the public pages (login, password, registration).
+@mixin tc-public-card($max-width) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: $max-width;
+  padding: var(--tc-space-lg);
+  background: var(--tc-surface-container-lowest);
+  border: 1px solid var(--tc-outline-variant);
+  border-radius: var(--tc-radius-xl);
+  box-shadow: 0 8px 30px rgba(10, 25, 47, 0.04);
+
+  @media (max-width: 480px) {
+    padding: var(--tc-space-md);
+  }
 }
 
 // Utility mixins for the seven type roles.

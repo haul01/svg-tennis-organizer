@@ -1,7 +1,12 @@
 @use '@angular/material' as mat;
 @use 'styles/tokens' as *;
 
-// Fonts (Lexend, Inter, Material Symbols Outlined) are loaded in index.html.
+// Fonts ship with the app. Loading them from Google would hand every
+// visitor's IP address to a third party (GDPR) and break the icons
+// whenever Google cannot be reached.
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/lexend/wght.css';
+@import '@material-symbols/font-400/outlined.css';
 
 html {
   height: 100%;
@@ -11,7 +16,7 @@ html {
         primary: mat.$azure-palette,
         tertiary: mat.$blue-palette
       ),
-      typography: Inter,
+      typography: 'Inter Variable',
       density: 0
     )
   );
@@ -60,5 +65,13 @@ h3 { @include tc-headline-md; }
   .mat-mdc-dialog-container > *,
   .mdc-dialog__surface > * {
     min-width: 0 !important;
+  }
+}
+
+// Phones show the main menu as a tab bar at the bottom (shell.component.ts);
+// messages belong above it, not on top of it.
+@media (max-width: 640px) {
+  .mat-mdc-snack-bar-container {
+    margin-bottom: 72px !important;
   }
 }

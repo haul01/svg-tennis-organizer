@@ -21,6 +21,9 @@
     "@angular/material": "^21.2.8",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/lexend": "^6.0.1",
+    "@material-symbols/font-400": "^0.51.0",
     "date-fns": "^4.1.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
