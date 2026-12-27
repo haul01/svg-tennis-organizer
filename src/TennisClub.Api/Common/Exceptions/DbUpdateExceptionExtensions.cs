@@ -20,7 +20,18 @@ public static class DbUpdateExceptionExtensions
     /// <summary>
     /// Detects PostgreSQL's deadlock detector aborting this transaction
     /// (40P01). The other participant keeps running and usually commits.
+    /// Takes any exception on purpose: Npgsql classes deadlocks as transient,
+    /// so without a retrying strategy EF wraps the DbUpdateException in an
+    /// InvalidOperationException ("likely due to a transient failure").
+    /// Catching DbUpdateException alone never sees a real deadlock.
     /// </summary>
-    public static bool IsDeadlock(this DbUpdateException ex) =>
-        ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.DeadlockDetected };
+    public static bool IsDeadlock(this Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is PostgresException pg)
+                return pg.SqlState == PostgresErrorCodes.DeadlockDetected;
+        }
+        return false;
+    }
 }

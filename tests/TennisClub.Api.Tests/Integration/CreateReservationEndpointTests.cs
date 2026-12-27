@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Domain.Enums;
 using TennisClub.Api.Features.Reservations.Create;
 using TennisClub.Api.Infrastructure.Persistence;
@@ -81,6 +82,71 @@ public class CreateReservationEndpointTests(PostgresFixture sql) : IAsyncLifetim
             .Where(r => r.Status == ReservationStatus.Active)
             .CountAsync();
         count.Should().Be(1, "exactly one active reservation per (CourtId, StartsAt) slot is allowed");
+    }
+
+    [Fact]
+    public async Task Create_LosesDeadlockAgainstOverlappingBooking_Returns409()
+    {
+        // The parallel test above only deadlocks now and then. This one forces
+        // it: the rival holds hour 1, the request (hours 1+2) blocks on it, then
+        // the rival takes hour 2 and blocks on the request. PostgreSQL aborts
+        // the request with 40P01, which must surface as 409, not 500.
+        var alice = await _env.CreateMemberAsync("alice@club.test");
+        var bob = await _env.CreateMemberAsync("bob@club.test");
+        var client = _env.CreateAuthenticatedClient(_env.IssueJwt(alice));
+        var startsAt = NextFutureSlot();
+
+        using var scope = _env.Factory.Services.CreateScope();
+        var rival = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var tx = await rival.Database.BeginTransactionAsync();
+        // Only the request's session may run the deadlock check, so it is
+        // always the victim (default timeout 1s vs. 30s here).
+        await rival.Database.ExecuteSqlRawAsync("SET LOCAL deadlock_timeout = '30s'");
+        rival.Reservations.Add(BookedHour(bob.Id, startsAt));
+        await rival.SaveChangesAsync();
+
+        var request = client.PostAsJsonAsync("/api/reservations", new CreateReservationRequest(
+            CourtId: _env.CourtIds[0],
+            StartsAt: startsAt,
+            EndsAt: startsAt.AddHours(2),
+            GuestPlayerId: null));
+        await WaitUntilASessionIsBlockedAsync();
+        rival.Reservations.Add(BookedHour(bob.Id, startsAt.AddHours(1)));
+        await rival.SaveChangesAsync();
+        await tx.CommitAsync();
+
+        var response = await request;
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("gerade von jemand anderem gebucht");
+    }
+
+    private Reservation BookedHour(Guid memberId, DateTimeOffset startsAt) => new()
+    {
+        Id = Guid.NewGuid(),
+        CourtId = _env.CourtIds[0],
+        MemberId = memberId,
+        StartsAt = startsAt,
+        EndsAt = startsAt.AddHours(1),
+        Status = ReservationStatus.Active,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+
+    private async Task WaitUntilASessionIsBlockedAsync()
+    {
+        using var scope = _env.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        for (var i = 0; i < 500; i++)
+        {
+            var blocked = await db.Database
+                .SqlQuery<int>($"""
+                    SELECT count(*)::int AS "Value" FROM pg_stat_activity
+                    WHERE datname = current_database() AND wait_event_type = 'Lock'
+                    """)
+                .SingleAsync();
+            if (blocked > 0) return;
+            await Task.Delay(20);
+        }
+        throw new TimeoutException("The booking request never blocked on the rival transaction.");
     }
 
     [Fact]

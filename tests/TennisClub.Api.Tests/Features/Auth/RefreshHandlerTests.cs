@@ -1,7 +1,9 @@
 using FluentAssertions;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TennisClub.Api.Common.Results;
+using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Features.Auth.Refresh;
 using TennisClub.Api.Infrastructure.Auth;
 using TennisClub.Api.Infrastructure.Persistence;
@@ -132,5 +134,29 @@ public class RefreshHandlerTests : IAsyncLifetime
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var reloaded = await db.Users.SingleAsync(u => u.Id == member.Id);
         reloaded.LastActiveAt.Should().Be(_host.Time.GetUtcNow());
+    }
+
+    [Theory]
+    [InlineData(ConcurrentMemberChange.AdminEdit)]
+    [InlineData(ConcurrentMemberChange.FailedLogin)]
+    public async Task Refresh_MemberChangedConcurrently_StillSucceeds(ConcurrentMemberChange change)
+    {
+        // A failed refresh logs the member out, so an unrelated edit of the
+        // member row (guarded by Identity's ConcurrencyStamp) must not break it.
+        var seeded = await _host.SeedMemberAsync();
+        const string token = "refresh-during-member-edit";
+        await _host.SeedRefreshTokenAsync(seeded.Id, token);
+        using var scope = _host.Services.CreateScope();
+        var handler = new RefreshHandler(
+            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            scope.ServiceProvider.GetRequiredService<UserManager<Member>>(),
+            _host.JwtServiceThatRunsFirst(() => _host.ChangeMemberAsync(seeded.Id, change)),
+            _host.JwtSettings,
+            _host.Time);
+
+        var result = await handler.HandleAsync(new RefreshRequest(token), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _host.AssertChangeSurvivedAsync(seeded.Id, change);
     }
 }

@@ -82,8 +82,11 @@ public sealed class CreateReservationHandler(
         // on the other's uncommitted row in the GiST exclusion check, and
         // PostgreSQL aborts one of them with 40P01 instead of 23P01 while the
         // other commits. This SaveChanges is a single insert, so there is no
-        // other work a deadlock could stem from.
-        catch (DbUpdateException ex) when (ex.IsUniqueConstraintViolation() || ex.IsDeadlock())
+        // other work a deadlock could stem from. The two arrive as different
+        // exception types, hence the broad catch with a narrow filter.
+        catch (Exception ex) when (
+            ex.IsDeadlock()
+            || (ex is DbUpdateException update && update.IsUniqueConstraintViolation()))
         {
             return Result.Conflict(
                 "Der Slot wurde gerade von jemand anderem gebucht.");

@@ -33,11 +33,6 @@ public sealed class RefreshHandler(
         // Revoke the old token immediately (prevents replay).
         token.RevokedAt = now;
 
-        // A refresh means the member is using the app right now; this keeps
-        // "zuletzt aktiv" current even though rotating refresh tokens let
-        // regular users go weeks without typing their password.
-        user.LastActiveAt = now;
-
         var roles = await users.GetRolesAsync(user);
         var newAccess = jwt.CreateAccessToken(user, roles);
         var newRefresh = jwt.CreateRefreshToken();
@@ -52,6 +47,9 @@ public sealed class RefreshHandler(
         };
         token.ReplacedByTokenId = replacement.Id;
         db.RefreshTokens.Add(replacement);
+
+        // A refresh means the member is using the app right now.
+        await MemberActivity.RecordAsync(db, user.Id, now, ct);
         await db.SaveChangesAsync(ct);
 
         return Result.Success(new AuthResponse(newAccess, newRefresh));
