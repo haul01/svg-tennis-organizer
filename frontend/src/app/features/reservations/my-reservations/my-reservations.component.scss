@@ -33,18 +33,6 @@
   }
 }
 
-.banner {
-  display: flex;
-  align-items: center;
-  gap: var(--tc-space-xs);
-  padding: var(--tc-space-sm) var(--tc-space-md);
-  border-radius: var(--tc-radius);
-
-  &--error {
-    background: var(--tc-error-container);
-    color: var(--tc-on-error-container);
-  }
-}
 
 .empty-state {
   display: flex;

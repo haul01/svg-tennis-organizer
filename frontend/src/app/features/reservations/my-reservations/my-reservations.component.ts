@@ -21,6 +21,7 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
 import { MyReservationDto, ReservationStatus } from '../reservation.model';
 import { ReservationsService } from '../reservations.service';
 
@@ -29,6 +30,8 @@ interface MyReservationVm extends MyReservationDto {
   endsAtDate: Date;
   durationMinutes: number;
   isPast: boolean;
+  /** Started, but not over yet. */
+  isRunning: boolean;
   canCancel: boolean;
   cancelBlockedReason: string | null;
 }
@@ -37,6 +40,7 @@ interface MyReservationVm extends MyReservationDto {
   selector: 'app-my-reservations',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    LoadErrorComponent,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
@@ -56,8 +60,8 @@ export class MyReservationsComponent {
   readonly showPast = signal(false);
   readonly cancelInFlight = signal<string | null>(null);
 
-  readonly loading = this.reservations.loading;
-  readonly error = this.reservations.error;
+  readonly loading = this.reservations.mineLoading;
+  readonly loadFailed = this.reservations.mineFailed;
 
   readonly viewModels = computed<MyReservationVm[]>(() => {
     const now = Date.now();
@@ -113,6 +117,10 @@ export class MyReservationsComponent {
     }
   }
 
+  reload(): void {
+    void this.reservations.loadMine();
+  }
+
   goBook(): void {
     this.router.navigate(['/reservations']);
   }
@@ -146,7 +154,9 @@ function toVm(
   const startsAtDate = new Date(r.startsAt);
   const endsAtDate = new Date(r.endsAt);
   const durationMinutes = differenceInMinutes(endsAtDate, startsAtDate);
-  const isPast = startsAtDate.getTime() < nowMs;
+  // The running hour can still be booked, so it only counts as past once over.
+  const isPast = endsAtDate.getTime() <= nowMs;
+  const isRunning = !isPast && startsAtDate.getTime() <= nowMs;
   const minutesUntilStart = (startsAtDate.getTime() - nowMs) / 60_000;
 
   let canCancel = false;
@@ -156,9 +166,12 @@ function toVm(
     cancelBlockedReason = 'Bereits storniert';
   } else if (isPast) {
     cancelBlockedReason = 'Buchung liegt in der Vergangenheit';
+  } else if (isRunning) {
+    cancelBlockedReason = 'Stornierung nach Spielbeginn nicht mehr möglich';
   } else if (minutesUntilStart < minCancelMinutes) {
     const hours = Math.round(minCancelMinutes / 60);
-    cancelBlockedReason = `Stornierung nur bis ${hours} Stunden vor Spielbeginn möglich`;
+    cancelBlockedReason =
+      `Stornierung nur bis ${hours === 1 ? '1 Stunde' : `${hours} Stunden`} vor Spielbeginn möglich`;
   } else {
     canCancel = true;
   }
@@ -169,6 +182,7 @@ function toVm(
     endsAtDate,
     durationMinutes,
     isPast,
+    isRunning,
     canCancel,
     cancelBlockedReason
   };

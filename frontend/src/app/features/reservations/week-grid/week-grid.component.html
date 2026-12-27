@@ -47,16 +47,14 @@
       <p>Verbindung wird hergestellt…</p>
     </div>
   } @else if (loadFailed()) {
-    <div class="empty-state" role="alert">
-      <mat-icon fontSet="material-symbols-outlined">cloud_off</mat-icon>
-      <p>Die Platzbelegung konnte nicht geladen werden. Bitte versuche es in einem Moment erneut.</p>
-      <button mat-flat-button type="button" (click)="retry()">Erneut versuchen</button>
-    </div>
+    <app-load-error message="Die Platzbelegung konnte nicht geladen werden." (retry)="retry()" />
   } @else if (!season()) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_busy</mat-icon>
       <p>{{ noSeasonMessage() }}</p>
     </div>
+  } @else if (weekFailed()) {
+    <app-load-error message="Die Platzbelegung konnte nicht geladen werden." (retry)="reloadWeek()" />
   } @else {
     <ul class="legend" aria-label="Zellen-Legende">
       <li><span class="chip chip--free"></span>Frei</li>
@@ -92,7 +90,7 @@
               [class]="'slot--' + cell.state"
               [style.gridColumn]="col + 2"
               [style.gridRow]="row + 2"
-              [disabled]="cell.state === 'past' || cell.state === 'closed'"
+              [disabled]="cell.state === 'past' || cell.state === 'closed' || cell.state === 'loading'"
               (click)="onSlotClick(cell)"
               [attr.aria-label]="slotAriaLabel(cell, label)"
             >
@@ -152,15 +150,11 @@
         }
       </div>
 
-      @if (loading() && weekReservations().length === 0) {
+      @if (!weekReady()) {
         <div class="overlay" role="status" aria-live="polite">
           <mat-spinner diameter="28" />
           <span>Buchungen werden geladen…</span>
         </div>
-      }
-
-      @if (error(); as msg) {
-        <p class="grid-error" role="alert">{{ msg }}</p>
       }
     </div>
   }

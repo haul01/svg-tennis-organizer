@@ -30,43 +30,61 @@ export class ReservationsService {
   private readonly api = inject(ReservationsApi);
 
   private readonly _weekReservations = signal<WeekReservationDto[]>([]);
-  private readonly _myReservations = signal<MyReservationDto[]>([]);
   private readonly _weekStart = signal<Date | null>(null);
-  private readonly _loading = signal(false);
-  private readonly _error = signal<string | null>(null);
+  private readonly _weekLoaded = signal(false);
+  private readonly _weekFailed = signal(false);
+  private readonly _myReservations = signal<MyReservationDto[]>([]);
+  private readonly _mineLoading = signal(false);
+  private readonly _mineFailed = signal(false);
+
+  /** Number of the latest week request; answers to older ones are dropped. */
+  private weekRequest = 0;
 
   readonly weekReservations = this._weekReservations.asReadonly();
-  readonly myReservations = this._myReservations.asReadonly();
   readonly weekStart = this._weekStart.asReadonly();
-  readonly loading = this._loading.asReadonly();
-  readonly error = this._error.asReadonly();
+  /**
+   * True once the bookings of weekStart() are here. Until then an empty
+   * weekReservations() does not mean that the courts are free.
+   */
+  readonly weekLoaded = this._weekLoaded.asReadonly();
+  readonly weekFailed = this._weekFailed.asReadonly();
+  readonly myReservations = this._myReservations.asReadonly();
+  readonly mineLoading = this._mineLoading.asReadonly();
+  readonly mineFailed = this._mineFailed.asReadonly();
 
   async loadWeek(weekStart: Date): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
+    const request = ++this.weekRequest;
+    // Refreshing the same week keeps its bookings on screen meanwhile.
+    if (this._weekStart()?.getTime() !== weekStart.getTime()) {
+      this._weekReservations.set([]);
+      this._weekLoaded.set(false);
+    }
+    this._weekStart.set(weekStart);
+    this._weekFailed.set(false);
     try {
       const data = await firstValueFrom(this.api.getWeek(weekStart));
+      if (request !== this.weekRequest) return;
       this._weekReservations.set(data);
-      this._weekStart.set(weekStart);
-    } catch (err) {
-      this._error.set(messageFrom(err, 'Laden der Woche fehlgeschlagen.'));
+      this._weekLoaded.set(true);
+    } catch {
+      if (request !== this.weekRequest) return;
       this._weekReservations.set([]);
-    } finally {
-      this._loading.set(false);
+      this._weekLoaded.set(false);
+      this._weekFailed.set(true);
     }
   }
 
   async loadMine(opts: ListMineOptions = {}): Promise<void> {
-    this._loading.set(true);
-    this._error.set(null);
+    this._mineLoading.set(true);
+    this._mineFailed.set(false);
     try {
       const data = await firstValueFrom(this.api.getMine(opts));
       this._myReservations.set(data);
-    } catch (err) {
-      this._error.set(messageFrom(err, 'Laden der Buchungen fehlgeschlagen.'));
+    } catch {
+      this._mineFailed.set(true);
       this._myReservations.set([]);
     } finally {
-      this._loading.set(false);
+      this._mineLoading.set(false);
     }
   }
 
@@ -129,10 +147,6 @@ export class ReservationsService {
       }
       return { ok: false, status: 'error', message: messageFrom(err, 'Stornierung fehlgeschlagen.') };
     }
-  }
-
-  clearError(): void {
-    this._error.set(null);
   }
 }
 

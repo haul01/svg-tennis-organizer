@@ -64,6 +64,13 @@
     </div>
   }
 
+  @if (tooLateToCancel) {
+    <div class="fee-hint" role="note">
+      <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
+      <span>Dieser Termin ist so kurzfristig, dass du ihn nicht mehr stornieren kannst.</span>
+    </div>
+  }
+
   @if (showFeeHint()) {
     <div class="fee-hint" role="note">
       <mat-icon fontSet="material-symbols-outlined">info</mat-icon>

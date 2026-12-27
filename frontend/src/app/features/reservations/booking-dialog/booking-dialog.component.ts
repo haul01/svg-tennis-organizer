@@ -30,7 +30,9 @@ export interface BookingDialogData {
   courtName: string;
   startsAt: Date;
   slotMinutes: number;
+  /** Longest possible booking from startsAt, in slots. */
   maxSlots: number;
+  minCancellationHours: number;
   /**
    * Admin-configured nudge shown only to Guest-role bookers. Empty
    * string disables the prompt entirely.
@@ -70,6 +72,10 @@ export class BookingDialogComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly ruleFailures = signal<ValidationFailure[]>([]);
   readonly hasGuest = signal(false);
+
+  /** The cancellation deadline has already passed, so say it before booking. */
+  readonly tooLateToCancel =
+    this.data.startsAt.getTime() - Date.now() < this.data.minCancellationHours * 3_600_000;
 
   private readonly errorBanner = viewChild<ElementRef<HTMLElement>>('errorBanner');
 

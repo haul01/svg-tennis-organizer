@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChildren
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -22,6 +23,7 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { LoadErrorComponent } from '../../../shared/components/load-error.component';
 
 import { CourtBlocksApi } from '../../../core/api/court-blocks.api';
 import { CourtsApi } from '../../../core/api/courts.api';
@@ -45,7 +47,8 @@ import { ReservationsService } from '../reservations.service';
 //
 // Layer 1 (slot grid): one SlotCell per (slot row x court). Knows only
 // time-based state - is the slot in the past or open for booking?
-// Reservations and blocks are NOT considered here.
+// Reservations and blocks are NOT considered here, except that no slot is
+// called free before they have arrived.
 //
 // Layer 2 (booking tiles): one BookingTile per reservation/block,
 // placed in the same CSS-grid container via grid-row span. Tiles sit
@@ -54,7 +57,7 @@ import { ReservationsService } from '../reservations.service';
 
 // 'closed' marks rows outside the opening hours. They only exist to give a
 // place to bookings made before the hours were shortened.
-type SlotState = 'free' | 'past' | 'guest-blocked' | 'closed';
+type SlotState = 'free' | 'past' | 'guest-blocked' | 'closed' | 'loading';
 
 interface SlotCell {
   state: SlotState;
@@ -85,7 +88,7 @@ interface BookingTile {
 @Component({
   selector: 'app-week-grid',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
+  imports: [LoadErrorComponent, MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './week-grid.component.html',
   styleUrl: './week-grid.component.scss'
 })
@@ -109,6 +112,12 @@ export class WeekGridComponent {
   readonly loadFailed = signal(false);
   readonly selectedDate = signal<Date>(startOfDay(new Date()));
 
+  /** Monday the loaded blocks belong to; null while there are none. */
+  private readonly blocksWeekMs = signal<number | null>(null);
+  private readonly blocksFailed = signal(false);
+  /** Number of the latest blocks request; answers to older ones are dropped. */
+  private blocksRequest = 0;
+
   /**
    * Season of the selected day - the same rule the backend applies to a
    * booking, so the first days of an upcoming season are already bookable.
@@ -126,9 +135,19 @@ export class WeekGridComponent {
   });
 
   // Expose service signals to the template
-  readonly loading = this.reservations.loading;
-  readonly error = this.reservations.error;
   readonly weekReservations = this.reservations.weekReservations;
+
+  /**
+   * Bookings and blocks of the shown week are both here. Anything less must
+   * not be drawn as "Frei": members would try to book taken courts.
+   */
+  readonly weekReady = computed(() => {
+    const week = this.selectedWeekStartMs();
+    return this.reservations.weekLoaded()
+      && this.reservations.weekStart()?.getTime() === week
+      && this.blocksWeekMs() === week;
+  });
+  readonly weekFailed = computed(() => this.reservations.weekFailed() || this.blocksFailed());
 
   readonly isGuest = computed(() =>
     this.auth.currentUser()?.roles.includes('Guest') ?? false);
@@ -224,6 +243,7 @@ export class WeekGridComponent {
     const open = new Set(this.openSlots());
     const slotMinutes = season.slotDurationMinutes;
     const guest = this.isGuest();
+    const ready = this.weekReady();
 
     return labels.map(label => {
       const [h, m] = label.split(':').map(Number);
@@ -239,7 +259,9 @@ export class WeekGridComponent {
             ? 'past'
             : guest && !court.isGuestBookable
               ? 'guest-blocked'
-              : 'free';
+              : ready
+                ? 'free'
+                : 'loading';
         return {
           state,
           startsAt: rowStart,
@@ -365,10 +387,8 @@ export class WeekGridComponent {
     // Reload reservations + blocks only when the calendar week changes.
     // Within-week day switches keep the same data and skip the roundtrip.
     effect(() => {
-      const ts = this.selectedWeekStartMs();
-      const weekStart = new Date(ts);
-      void this.reservations.loadWeek(weekStart);
-      void this.loadBlocksForWeek(weekStart);
+      this.selectedWeekStartMs();
+      untracked(() => this.reloadWeek());
     });
 
     // Keep the active day tab horizontally in view as it changes.
@@ -390,13 +410,25 @@ export class WeekGridComponent {
   private readonly selectedWeekStartMs = computed(() =>
     startOfWeek(this.selectedDate(), { weekStartsOn: 1 }).getTime());
 
-  private async loadBlocksForWeek(weekStart: Date): Promise<void> {
+  /** Loads bookings and blocks of the shown week. */
+  reloadWeek(): void {
+    const weekStart = new Date(this.selectedWeekStartMs());
+    void this.reservations.loadWeek(weekStart);
+    void this.loadBlocks(weekStart);
+  }
+
+  private async loadBlocks(weekStart: Date): Promise<void> {
+    const request = ++this.blocksRequest;
+    this.blocksFailed.set(false);
     try {
       const blocks = await firstValueFrom(this.blocksApi.forWeek(weekStart));
+      if (request !== this.blocksRequest) return;
       this.blocks.set(blocks);
+      this.blocksWeekMs.set(weekStart.getTime());
     } catch {
-      // Grid still works without blocks; admin screen surfaces errors.
-      this.blocks.set([]);
+      if (request !== this.blocksRequest) return;
+      this.blocksWeekMs.set(null);
+      this.blocksFailed.set(true);
     }
   }
 
@@ -417,6 +449,8 @@ export class WeekGridComponent {
         return `Vergangener Slot: Platz ${cell.courtId} um ${label}`;
       case 'closed':
         return `Außerhalb der Öffnungszeiten: Platz ${cell.courtId} um ${label}`;
+      case 'loading':
+        return `Wird geladen: Platz ${cell.courtId} um ${label}`;
     }
   }
 
@@ -430,10 +464,22 @@ export class WeekGridComponent {
 
   /** Loads everything again after a failed start (server asleep, offline). */
   retry(): void {
-    const weekStart = new Date(this.selectedWeekStartMs());
     void this.bootstrap();
-    void this.reservations.loadWeek(weekStart);
-    void this.loadBlocksForWeek(weekStart);
+    this.reloadWeek();
+  }
+
+  /**
+   * How many slots in a row can be booked from here on: until closing time
+   * or the next booking or block on this court.
+   */
+  private freeSlotsFrom(cell: SlotCell, season: SeasonDto): number {
+    const closing = startOfDay(cell.startsAt);
+    closing.setHours(0, toMinutes(season.closingTime));
+    const end = this.tiles()
+      .filter(t => t.courtId === cell.courtId && t.startsAt >= cell.startsAt)
+      .reduce((earliest, t) => Math.min(earliest, t.startsAt.getTime()), closing.getTime());
+    const slots = (end - cell.startsAt.getTime()) / (season.slotDurationMinutes * 60_000);
+    return Math.max(1, Math.floor(slots));
   }
 
   onSlotClick(cell: SlotCell): void {
@@ -456,7 +502,9 @@ export class WeekGridComponent {
       courtName: court?.name ?? `Platz ${cell.courtId}`,
       startsAt: cell.startsAt,
       slotMinutes: season.slotDurationMinutes,
-      maxSlots: this.settings()?.maxSlotsPerBooking ?? 4,
+      maxSlots: Math.min(
+        this.settings()?.maxSlotsPerBooking ?? 4, this.freeSlotsFrom(cell, season)),
+      minCancellationHours: this.settings()?.minCancellationHours ?? 0,
       guestMembershipPromptText: this.settings()?.guestMembershipPromptText ?? ''
     };
 
@@ -476,6 +524,9 @@ export class WeekGridComponent {
         this.snackBar.open('Buchung bestätigt. Bestätigungsmail unterwegs.', 'OK', {
           duration: 4000
         });
+      } else {
+        // Possibly rejected because someone was faster: show that booking.
+        this.reloadWeek();
       }
     });
   }
