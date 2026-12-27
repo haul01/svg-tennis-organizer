@@ -1,30 +1,23 @@
 using TennisClub.Api.Common.Time;
+using TennisClub.Api.Features.Seasons.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 
 namespace TennisClub.Api.Features.Reservations.Rules;
 
-public sealed class SlotIsWithinSeasonRule(AppDbContext db, TimeProvider time) : IBookingRule
+public sealed class SlotIsWithinSeasonRule(AppDbContext db) : IBookingRule
 {
     public async Task<RuleResult> CheckAsync(BookingAttempt a, CancellationToken ct)
     {
-        var season = await SlotBoundsAreValidRule.FindActiveSeasonAsync(db, time, ct);
-        if (season is null)
-        {
-            return RuleResult.Fail(
-                "NO_SEASON",
-                "Zurzeit ist keine Saison aktiv. Buchungen sind nicht möglich.");
-        }
-
-        // Compare against Vienna wall-clock - the season's StartDate / EndDate
-        // are stored as DateOnly without TZ context.
+        // The season of the slot's own day applies, not the one active today:
+        // members can book the first days of an upcoming season before it
+        // starts. Season dates are DateOnly, so compare on Vienna wall-clock.
         var slotDate = ClubTimeZone.LocalDate(a.StartsAt);
-        if (slotDate < season.StartDate || slotDate > season.EndDate)
-        {
-            return RuleResult.Fail(
-                "OUTSIDE_SEASON",
-                "Der Slot liegt außerhalb der aktiven Saison.");
-        }
+        var season = await SeasonLookup.ForDateAsync(db, slotDate, ct);
 
-        return RuleResult.Ok();
+        return season is null
+            ? RuleResult.Fail(
+                "OUTSIDE_SEASON",
+                "Für diesen Tag ist keine Saison eingerichtet. Buchungen sind nicht möglich.")
+            : RuleResult.Ok();
     }
 }

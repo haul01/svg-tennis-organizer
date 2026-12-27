@@ -31,6 +31,8 @@ import { CourtBlockDto } from '../../../core/models/court-block.model';
 import { CourtDto } from '../../../core/models/court.model';
 import { SeasonDto } from '../../../core/models/season.model';
 import { PublicSettingsDto } from '../../../core/models/settings.model';
+import { formatDayDate, fromIsoDate, relativeDayPhrase } from '../../../shared/utils/date-format';
+import { nextSeasonAfter, seasonForDate } from '../../../shared/utils/season-utils';
 import {
   BookingDialogComponent,
   BookingDialogData,
@@ -97,11 +99,27 @@ export class WeekGridComponent {
 
   // State
   readonly courts = signal<CourtDto[]>([]);
-  readonly season = signal<SeasonDto | null>(null);
+  private readonly seasons = signal<SeasonDto[]>([]);
   readonly settings = signal<PublicSettingsDto | null>(null);
   readonly blocks = signal<CourtBlockDto[]>([]);
   readonly bootstrapping = signal(true);
   readonly selectedDate = signal<Date>(startOfDay(new Date()));
+
+  /**
+   * Season of the selected day - the same rule the backend applies to a
+   * booking, so the first days of an upcoming season are already bookable.
+   */
+  readonly season = computed(() => seasonForDate(this.seasons(), this.selectedDate()));
+
+  /** Empty-state text for a day outside every season. */
+  readonly noSeasonMessage = computed(() => {
+    const day = this.selectedDate();
+    const when = relativeDayPhrase(day); // "Heute" / "Morgen" / "Am Di, 29.12.2026"
+    const next = nextSeasonAfter(this.seasons(), day);
+    return next
+      ? `Saison startet am ${formatDayDate(fromIsoDate(next.startDate))}. ${when} sind keine Buchungen möglich.`
+      : `${when} ist keine Saison eingerichtet. Buchungen sind nicht möglich.`;
+  });
 
   // Expose service signals to the template
   readonly loading = this.reservations.loading;
@@ -442,13 +460,13 @@ export class WeekGridComponent {
 
   private async bootstrap(): Promise<void> {
     try {
-      const [courts, season, settings] = await Promise.all([
+      const [courts, seasons, settings] = await Promise.all([
         firstValueFrom(this.courtsApi.list()),
-        firstValueFrom(this.seasonsApi.current()),
+        firstValueFrom(this.seasonsApi.list()),
         firstValueFrom(this.settingsApi.getPublic())
       ]);
       this.courts.set(courts);
-      this.season.set(season);
+      this.seasons.set(seasons);
       this.settings.set(settings);
     } finally {
       this.bootstrapping.set(false);

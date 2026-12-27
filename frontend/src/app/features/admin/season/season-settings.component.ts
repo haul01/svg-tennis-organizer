@@ -1,137 +1,108 @@
-import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
-import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { firstValueFrom } from 'rxjs';
 
 import { SeasonsApi } from '../../../core/api/seasons.api';
-import { SeasonDto, UpdateSeasonRequest } from '../../../core/models/season.model';
-import { ApiError, ValidationFailure } from '../../../core/models/result.model';
+import { SeasonDto } from '../../../core/models/season.model';
+import { formatDate, fromIsoDate } from '../../../shared/utils/date-format';
+import {
+  SeasonStatus,
+  seasonStatus,
+  suggestNextSeason
+} from '../../../shared/utils/season-utils';
+import { SeasonDialogComponent, SeasonDialogData } from './season-dialog.component';
+
+interface SeasonRow {
+  season: SeasonDto;
+  period: string;
+  hours: string;
+  status: SeasonStatus;
+}
+
+const STATUS_LABELS: Record<SeasonStatus, string> = {
+  active: 'Aktiv',
+  upcoming: 'Kommend',
+  past: 'Vergangen'
+};
 
 @Component({
   selector: 'app-season-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [
-    ReactiveFormsModule,
-    MatButtonModule,
-    MatDatepickerModule,
-    MatFormFieldModule,
-    MatIconModule,
-    MatInputModule,
-    MatProgressSpinnerModule
-  ],
+  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule],
   templateUrl: './season-settings.component.html',
   styleUrl: './season-settings.component.scss'
 })
 export class SeasonSettingsComponent {
-  private readonly fb = inject(FormBuilder);
   private readonly api = inject(SeasonsApi);
+  private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly season = signal<SeasonDto | null>(null);
+  readonly seasons = signal<SeasonDto[]>([]);
   readonly loading = signal(true);
-  readonly saving = signal(false);
-  readonly errorMessage = signal<string | null>(null);
-  readonly failures = signal<ValidationFailure[]>([]);
+  readonly loadFailed = signal(false);
 
-  readonly form = this.fb.nonNullable.group({
-    name: ['', [Validators.required, Validators.maxLength(100)]],
-    startDate: this.fb.control<Date | null>(null, Validators.required),
-    endDate: this.fb.control<Date | null>(null, Validators.required),
-    openingTime: ['08:00', Validators.required],
-    closingTime: ['22:00', Validators.required],
-    slotDurationMinutes: [60, [Validators.required, Validators.min(15), Validators.max(240)]]
+  /** Newest first: upcoming and active seasons are the ones admins edit. */
+  readonly rows = computed<SeasonRow[]>(() => {
+    const today = new Date();
+    return [...this.seasons()]
+      .sort((a, b) => b.startDate.localeCompare(a.startDate))
+      .map(season => ({
+        season,
+        period: `${formatDate(fromIsoDate(season.startDate))} – ${formatDate(fromIsoDate(season.endDate))}`,
+        hours: `${season.openingTime.slice(0, 5)}–${season.closingTime.slice(0, 5)}`,
+        status: seasonStatus(season, today)
+      }));
   });
 
   constructor() {
     void this.load();
   }
 
-  async save(): Promise<void> {
-    const current = this.season();
-    if (!current || this.saving()) return;
-    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+  statusLabel(status: SeasonStatus): string {
+    return STATUS_LABELS[status];
+  }
 
-    this.saving.set(true);
-    this.errorMessage.set(null);
-    this.failures.set([]);
+  openCreate(): void {
+    this.openDialog(
+      { suggestion: suggestNextSeason(this.seasons(), new Date()) },
+      saved => `„${saved.name}“ angelegt.`
+    );
+  }
 
-    const raw = this.form.getRawValue();
-    const request: UpdateSeasonRequest = {
-      name: raw.name,
-      startDate: toIsoDate(raw.startDate!),
-      endDate: toIsoDate(raw.endDate!),
-      openingTime: padTime(raw.openingTime),
-      closingTime: padTime(raw.closingTime),
-      slotDurationMinutes: raw.slotDurationMinutes
-    };
+  openEdit(season: SeasonDto): void {
+    this.openDialog({ season }, saved => `„${saved.name}“ gespeichert.`);
+  }
 
-    try {
-      const updated = await firstValueFrom(this.api.update(current.id, request));
-      this.season.set(updated);
-      this.populateFromDto(updated);
-      this.snackBar.open('Saison gespeichert.', 'OK', { duration: 3000 });
-    } catch (err) {
-      if (err instanceof HttpErrorResponse && err.status === 400) {
-        const body = err.error as ApiError | undefined;
-        this.errorMessage.set(body?.error ?? 'Speichern fehlgeschlagen.');
-        this.failures.set(body?.failures ?? []);
-      } else {
-        this.errorMessage.set('Speichern fehlgeschlagen.');
+  async reload(): Promise<void> {
+    await this.load();
+  }
+
+  private openDialog(data: SeasonDialogData, message: (saved: SeasonDto) => string): void {
+    const ref = this.dialog.open<SeasonDialogComponent, SeasonDialogData, SeasonDto | null>(
+      SeasonDialogComponent,
+      { data, width: '600px', maxWidth: '95vw', autoFocus: false }
+    );
+    ref.afterClosed().subscribe(saved => {
+      if (saved) {
+        this.snackBar.open(message(saved), 'OK', { duration: 4000 });
+        void this.load();
       }
-    } finally {
-      this.saving.set(false);
-    }
+    });
   }
 
   private async load(): Promise<void> {
+    this.loading.set(true);
+    this.loadFailed.set(false);
     try {
-      const s = await firstValueFrom(this.api.current());
-      if (!s) {
-        this.errorMessage.set('Keine aktive Saison gefunden. Anlegen einer neuen Saison folgt in einer späteren Phase.');
-        return;
-      }
-      this.season.set(s);
-      this.populateFromDto(s);
+      this.seasons.set(await firstValueFrom(this.api.list()));
     } catch {
-      this.errorMessage.set('Saison konnte nicht geladen werden.');
+      this.loadFailed.set(true);
     } finally {
       this.loading.set(false);
     }
   }
-
-  private populateFromDto(s: SeasonDto): void {
-    this.form.reset({
-      name: s.name,
-      startDate: fromIsoDate(s.startDate),
-      endDate: fromIsoDate(s.endDate),
-      openingTime: s.openingTime.slice(0, 5),
-      closingTime: s.closingTime.slice(0, 5),
-      slotDurationMinutes: s.slotDurationMinutes
-    });
-  }
-}
-
-function fromIsoDate(iso: string): Date {
-  // "YYYY-MM-DD" -> local Date at midnight.
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function toIsoDate(d: Date): string {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function padTime(hhmm: string): string {
-  // Native <input type="time"> emits "HH:mm"; backend expects "HH:mm:ss".
-  return hhmm.length === 5 ? `${hhmm}:00` : hhmm;
 }

@@ -6,7 +6,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--tc-space-md);
-  max-width: 900px;
+  max-width: 1000px;
   margin-inline: auto;
 
   &__header {
@@ -30,111 +30,107 @@
 
   &__subtitle {
     @include tc-body-md;
+    max-width: 640px;
     margin: var(--tc-space-base) 0 0;
     color: var(--tc-on-surface-variant);
   }
 }
 
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tc-space-sm);
-  padding: var(--tc-space-md);
+.cta {
+  background: var(--tc-tennis-green);
+  color: var(--tc-deep-navy);
+  font-weight: 600;
+
+  &:hover:not([disabled]) { background: #a9e51d; }
+}
+
+.table-card {
   background: var(--tc-surface-container-lowest);
   border: 1px solid var(--tc-outline-variant);
   border-radius: var(--tc-radius-xl);
+  // Scroll instead of clipping so the edit action is always reachable.
+  overflow-x: auto;
+}
 
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--tc-space-xs);
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
 
-    h2 {
-      @include tc-headline-md;
-      margin: 0;
-      color: var(--tc-on-surface);
-    }
+thead {
+  background: var(--tc-surface-container-low);
+
+  th {
+    @include tc-label-bold;
+    text-align: left;
+    padding: var(--tc-space-sm) var(--tc-space-md);
+    color: var(--tc-on-surface-variant);
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.06em;
   }
 }
 
-.badge {
+tbody td {
+  @include tc-body-md;
+  padding: var(--tc-space-sm) var(--tc-space-md);
+  border-top: 1px solid var(--tc-outline-variant);
+  color: var(--tc-on-surface);
+}
+
+.name-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tc-space-xs);
+}
+
+.name { font-weight: 600; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.nowrap { white-space: nowrap; }
+
+.muted { color: var(--tc-on-surface-variant); }
+
+.row--past td { color: var(--tc-on-surface-variant); }
+
+// Colour plus a distinct shape per state (filled / outlined / plain), not colour alone.
+.status {
   @include tc-label-bold;
+  display: inline-block;
   padding: 2px var(--tc-space-xs);
   border-radius: var(--tc-radius-full);
-  background: var(--tc-tennis-green);
-  color: var(--tc-deep-navy);
-  text-transform: uppercase;
-}
+  border: 1px solid transparent;
 
-.field { width: 100%; }
+  &--active {
+    background: var(--tc-tennis-green);
+    color: var(--tc-deep-navy);
+  }
 
-.row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--tc-space-sm);
+  &--upcoming {
+    background: var(--tc-surface-container-lowest);
+    border-color: var(--tc-deep-navy);
+    color: var(--tc-deep-navy);
+  }
 
-  mat-form-field { width: 100%; }
-}
-
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--tc-space-xs);
-}
-
-.save {
-  background: var(--tc-deep-navy);
-  color: var(--tc-surface-container-lowest);
-
-  &__content { display: inline-flex; align-items: center; gap: var(--tc-space-xs); }
-  &__spinner ::ng-deep circle { stroke: var(--tc-surface-container-lowest); }
-}
-
-.warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--tc-space-xs);
-  margin: 0;
-  padding: var(--tc-space-sm);
-  background: #fff4e5;
-  border-left: 3px solid #d97706;
-  border-radius: var(--tc-radius);
-  @include tc-body-md;
-  color: #7c2d12;
-
-  mat-icon {
-    color: #d97706;
-    font-size: 20px;
-    width: 20px;
-    height: 20px;
-    flex: 0 0 auto;
+  &--past {
+    background: var(--tc-surface-container);
+    color: var(--tc-on-surface-variant);
   }
 }
 
-.error-banner {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--tc-space-xs);
-  padding: var(--tc-space-sm);
-  background: var(--tc-error-container);
-  color: var(--tc-on-error-container);
-  border-radius: var(--tc-radius);
-
-  mat-icon { font-size: 20px; width: 20px; height: 20px; }
-
-  &__body {
-    display: flex;
-    flex-direction: column;
-    gap: var(--tc-space-base);
-    @include tc-body-md;
-
-    ul {
-      margin: 0;
-      padding-inline-start: var(--tc-space-sm);
-      @include tc-label-sm;
-    }
-  }
+.actions-col {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .empty-state {

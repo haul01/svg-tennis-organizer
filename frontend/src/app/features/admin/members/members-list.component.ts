@@ -9,12 +9,14 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { RouterLink } from '@angular/router';
+import { format } from 'date-fns';
 import { debounceTime, firstValueFrom } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { MembersApi } from '../../../core/api/members.api';
 import {
   MEMBER_ROLES,
+  MemberDetailDto,
   MemberListItemDto,
   MemberRole
 } from '../../../core/models/member.model';
@@ -22,6 +24,7 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { formatDayDate, formatDayDateTime } from '../../../shared/utils/date-format';
 import { CreateMemberDialogComponent } from './create-member-dialog.component';
 import { ImportCsvDialogComponent } from './import-csv-dialog.component';
 import { ImportCsvSummary } from '../../../core/api/members.api';
@@ -98,6 +101,13 @@ export class MembersListComponent {
     return (m.firstName[0] ?? '') + (m.lastName[0] ?? '');
   }
 
+  /** Two-line rendering of "Mo, 15.04.2026 18:00"; null if never signed in. */
+  lastActive(m: MemberListItemDto): { day: string; time: string; full: string } | null {
+    if (!m.lastActiveAt) return null;
+    const at = new Date(m.lastActiveAt);
+    return { day: formatDayDate(at), time: format(at, 'HH:mm'), full: formatDayDateTime(at) };
+  }
+
   openCreate(): void {
     const ref = this.dialog.open<
       CreateMemberDialogComponent, void, MemberListItemDto | null
@@ -137,7 +147,7 @@ export class MembersListComponent {
     const nextValue = !m.isActive;
     try {
       const updated = await firstValueFrom(this.api.setActive(m.id, nextValue));
-      this.members.update(list => list.map(it => it.id === updated.id ? updated : it));
+      this.applyUpdate(updated);
       this.snackBar.open(
         nextValue ? 'Mitglied aktiviert.' : 'Mitglied deaktiviert.',
         'OK',
@@ -188,7 +198,7 @@ export class MembersListComponent {
 
     try {
       const updated = await firstValueFrom(this.api.changeRole(m.id, role));
-      this.members.update(list => list.map(it => it.id === updated.id ? updated : it));
+      this.applyUpdate(updated);
       this.snackBar.open(`Rolle geändert: ${updated.role}.`, 'OK', { duration: 3000 });
     } catch (err: unknown) {
       this.snackBar.open(
@@ -198,6 +208,15 @@ export class MembersListComponent {
         { duration: 6000 }
       );
     }
+  }
+
+  /**
+   * Merge a detail response into its list row. The detail DTO carries no
+   * lastActiveAt, so replacing the row outright would blank that column.
+   */
+  private applyUpdate(updated: MemberDetailDto): void {
+    this.members.update(list =>
+      list.map(it => it.id === updated.id ? { ...it, ...updated } : it));
   }
 
   async reload(): Promise<void> {

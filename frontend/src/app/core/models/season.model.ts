@@ -8,7 +8,8 @@ export interface SeasonDto {
   slotDurationMinutes: number;
 }
 
-export interface UpdateSeasonRequest {
+/** Body for creating and updating a season (same fields on both). */
+export interface SeasonRequest {
   name: string;
   startDate: string;        // "YYYY-MM-DD"
   endDate: string;
@@ -16,3 +17,5 @@ export interface UpdateSeasonRequest {
   closingTime: string;
   slotDurationMinutes: number;
 }
+
+export type UpdateSeasonRequest = SeasonRequest;

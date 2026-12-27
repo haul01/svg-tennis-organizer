@@ -47,6 +47,10 @@ public sealed class LoginHandler(
         var refreshToken = jwt.CreateRefreshToken();
         var now = time.GetUtcNow();
 
+        // The user entity is tracked by this context (Identity's store shares
+        // it), so the SaveChanges below persists this together with the token.
+        user.LastActiveAt = now;
+
         db.RefreshTokens.Add(new RefreshToken
         {
             Id = Guid.NewGuid(),

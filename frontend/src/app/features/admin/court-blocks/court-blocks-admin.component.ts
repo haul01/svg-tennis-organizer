@@ -17,6 +17,7 @@ import {
   ConfirmDialogComponent,
   ConfirmDialogData
 } from '../../../shared/components/confirm-dialog.component';
+import { nextSeasonAfter, seasonForDate } from '../../../shared/utils/season-utils';
 import {
   CreateBlockDialogComponent,
   CreateBlockDialogData
@@ -137,11 +138,15 @@ export class CourtBlocksAdminComponent {
   }
 
   private async bootstrap(): Promise<void> {
-    const [courts, season] = await Promise.all([
+    const [courts, seasons] = await Promise.all([
       firstValueFrom(this.courtsApi.list(true)).catch(() => []),
-      firstValueFrom(this.seasonsApi.current()).catch(() => null)
+      firstValueFrom(this.seasonsApi.list()).catch(() => [])
     ]);
     this.courts.set(courts);
+    // Default end for weekly series: the running season, or - during the
+    // winter break - the season being prepared.
+    const today = new Date();
+    const season = seasonForDate(seasons, today) ?? nextSeasonAfter(seasons, today);
     this.seasonEndDate.set(season?.endDate ?? '');
     await this.load();
   }

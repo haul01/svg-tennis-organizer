@@ -2,124 +2,80 @@
   <header class="page__header">
     <div>
       <span class="page__kicker">ADMINISTRATION</span>
-      <h1>Saison</h1>
+      <h1>Saisons</h1>
       <p class="page__subtitle">
-        Verwalte Platzverfügbarkeiten und Zeitpläne der aktuellen Saison.
+        Lege die Saisons mit Zeitraum, Öffnungszeiten und Slot-Dauer an. Für
+        jeden Tag gilt die Saison, in der er liegt. Die nächste Saison kannst
+        du schon vorbereiten, Mitglieder können ihre ersten Tage dann
+        rechtzeitig buchen.
       </p>
     </div>
+    <button mat-flat-button class="cta" (click)="openCreate()">
+      <mat-icon fontSet="material-symbols-outlined">add</mat-icon>
+      Neue Saison
+    </button>
   </header>
 
   @if (loading()) {
     <div class="empty-state" role="status" aria-live="polite">
       <mat-spinner diameter="32" />
-      <p>Saison wird geladen…</p>
+      <p>Saisons werden geladen…</p>
     </div>
-  } @else if (season(); as s) {
-    <form [formGroup]="form" (ngSubmit)="save()" novalidate class="card">
-      <header class="card__header">
-        <h2>Aktuelle Saison</h2>
-        <span class="badge">Aktiv</span>
-      </header>
-
-      <mat-form-field appearance="outline" class="field">
-        <mat-label>Saisonname</mat-label>
-        <input matInput type="text" formControlName="name" required maxlength="100" />
-        @if (form.controls.name.touched && form.controls.name.hasError('required')) {
-          <mat-error>Name ist erforderlich.</mat-error>
-        }
-      </mat-form-field>
-
-      <div class="row">
-        <mat-form-field appearance="outline">
-          <mat-label>Start-Datum</mat-label>
-          <input matInput [matDatepicker]="startPicker" formControlName="startDate" required />
-          <mat-datepicker-toggle matIconSuffix [for]="startPicker" />
-          <mat-datepicker #startPicker />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Ende-Datum</mat-label>
-          <input matInput [matDatepicker]="endPicker" formControlName="endDate" required />
-          <mat-datepicker-toggle matIconSuffix [for]="endPicker" />
-          <mat-datepicker #endPicker />
-        </mat-form-field>
-      </div>
-
-      <div class="row">
-        <mat-form-field appearance="outline">
-          <mat-label>Öffnungszeit</mat-label>
-          <input matInput type="time" formControlName="openingTime" required />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Schlusszeit</mat-label>
-          <input matInput type="time" formControlName="closingTime" required />
-        </mat-form-field>
-
-        <mat-form-field appearance="outline">
-          <mat-label>Slot-Dauer</mat-label>
-          <input
-            matInput
-            type="number"
-            min="15"
-            max="240"
-            step="5"
-            formControlName="slotDurationMinutes"
-            required
-          />
-          <span matTextSuffix>Min.</span>
-          @if (form.controls.slotDurationMinutes.hasError('min')
-            || form.controls.slotDurationMinutes.hasError('max')) {
-            <mat-error>Zwischen 15 und 240 Minuten.</mat-error>
-          }
-        </mat-form-field>
-      </div>
-
-      @if (errorMessage(); as msg) {
-        <div class="error-banner" role="alert">
-          <mat-icon fontSet="material-symbols-outlined">error</mat-icon>
-          <div class="error-banner__body">
-            <span>{{ msg }}</span>
-            @if (failures().length > 0) {
-              <ul>
-                @for (f of failures(); track f.code) {
-                  <li>{{ f.message }}</li>
-                }
-              </ul>
-            }
-          </div>
-        </div>
-      }
-
-      <p class="warning">
-        <mat-icon fontSet="material-symbols-outlined">warning</mat-icon>
-        Änderungen können bestehende Buchungen betreffen. Buchungen außerhalb
-        der neuen Saisonzeiten bleiben bestehen, neue Buchungen sind jedoch
-        nur innerhalb möglich.
-      </p>
-
-      <div class="actions">
-        <button
-          mat-flat-button
-          type="submit"
-          class="save"
-          [disabled]="saving() || form.invalid"
-        >
-          @if (saving()) {
-            <span class="save__content">
-              <mat-spinner diameter="18" class="save__spinner" />
-              Speichern…
-            </span>
-          } @else {
-            <span>Änderungen speichern</span>
-          }
-        </button>
-      </div>
-    </form>
-  } @else {
+  } @else if (loadFailed()) {
+    <div class="empty-state" role="alert">
+      <mat-icon fontSet="material-symbols-outlined">cloud_off</mat-icon>
+      <p>Die Saisons konnten nicht geladen werden.</p>
+      <button mat-stroked-button type="button" (click)="reload()">Erneut versuchen</button>
+    </div>
+  } @else if (rows().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_busy</mat-icon>
-      <p>{{ errorMessage() ?? 'Keine Saison verfügbar.' }}</p>
+      <p>Noch keine Saison angelegt. Ohne Saison sind keine Buchungen möglich.</p>
+      <button mat-flat-button class="cta" type="button" (click)="openCreate()">
+        Saison anlegen
+      </button>
+    </div>
+  } @else {
+    <div class="table-card">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Saison</th>
+            <th scope="col">Zeitraum</th>
+            <th scope="col">Zeiten &amp; Slots</th>
+            <th scope="col" class="actions-col"><span class="sr-only">Aktionen</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of rows(); track row.season.id) {
+            <tr [class.row--past]="row.status === 'past'">
+              <td>
+                <div class="name-cell">
+                  <span class="name">{{ row.season.name }}</span>
+                  <span [class]="'status status--' + row.status">
+                    {{ statusLabel(row.status) }}
+                  </span>
+                </div>
+              </td>
+              <td class="nowrap">{{ row.period }}</td>
+              <td class="nowrap">
+                {{ row.hours }} Uhr
+                <span class="muted">· {{ row.season.slotDurationMinutes }} Min.</span>
+              </td>
+              <td class="actions-col">
+                <button
+                  mat-icon-button
+                  type="button"
+                  [attr.aria-label]="'Saison ' + row.season.name + ' bearbeiten'"
+                  (click)="openEdit(row.season)"
+                >
+                  <mat-icon fontSet="material-symbols-outlined">edit</mat-icon>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
     </div>
   }
 </section>

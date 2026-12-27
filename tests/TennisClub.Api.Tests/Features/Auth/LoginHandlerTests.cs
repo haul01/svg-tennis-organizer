@@ -139,4 +139,35 @@ public class LoginHandlerTests : IAsyncLifetime
         var user = await users.FindByEmailAsync("erin@club.test");
         (await users.GetAccessFailedCountAsync(user!)).Should().Be(0);
     }
+
+    [Fact]
+    public async Task Login_WithValidCredentials_RecordsLastActiveAt()
+    {
+        await _host.SeedMemberAsync("frank@club.test", "Frank123!");
+        var handler = _host.Services.GetRequiredService<LoginHandler>();
+
+        var result = await handler.HandleAsync(
+            new LoginRequest("frank@club.test", "Frank123!"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        using var scope = _host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var member = await db.Users.SingleAsync(u => u.Email == "frank@club.test");
+        member.LastActiveAt.Should().Be(_host.Time.GetUtcNow());
+    }
+
+    [Fact]
+    public async Task Login_WithWrongPassword_LeavesLastActiveAtEmpty()
+    {
+        await _host.SeedMemberAsync("gina@club.test", "Gina1234!");
+        var handler = _host.Services.GetRequiredService<LoginHandler>();
+
+        await handler.HandleAsync(
+            new LoginRequest("gina@club.test", "wrong-pw"), CancellationToken.None);
+
+        using var scope = _host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var member = await db.Users.SingleAsync(u => u.Email == "gina@club.test");
+        member.LastActiveAt.Should().BeNull();
+    }
 }

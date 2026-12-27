@@ -114,4 +114,23 @@ public class RefreshHandlerTests : IAsyncLifetime
 
         result.Status.Should().Be(ResultStatus.Unauthorized);
     }
+
+    [Fact]
+    public async Task Refresh_WithValidToken_UpdatesLastActiveAt()
+    {
+        var member = await _host.SeedMemberAsync();
+        const string token = "refresh-marks-activity";
+        await _host.SeedRefreshTokenAsync(member.Id, token);
+        // Some hours later the app silently renews the session.
+        _host.Time.Advance(TimeSpan.FromHours(3));
+
+        var handler = _host.Services.GetRequiredService<RefreshHandler>();
+        var result = await handler.HandleAsync(new RefreshRequest(token), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        using var scope = _host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var reloaded = await db.Users.SingleAsync(u => u.Id == member.Id);
+        reloaded.LastActiveAt.Should().Be(_host.Time.GetUtcNow());
+    }
 }

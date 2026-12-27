@@ -1,6 +1,5 @@
-using Microsoft.EntityFrameworkCore;
 using TennisClub.Api.Common.Results;
-using TennisClub.Api.Features.Seasons.Current;
+using TennisClub.Api.Features.Seasons.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 
 namespace TennisClub.Api.Features.Seasons.Update;
@@ -13,6 +12,11 @@ public sealed class UpdateSeasonHandler(AppDbContext db)
         var season = await db.Seasons.FindAsync([id], ct);
         if (season is null) return Result.NotFound("Saison nicht gefunden.");
 
+        var overlap = await SeasonLookup.FindOverlapAsync(
+            db, req.StartDate, req.EndDate, excludeId: id, ct);
+        if (overlap is not null)
+            return Result.Invalid([SeasonLookup.OverlapFailure(overlap)]);
+
         season.Name = req.Name.Trim();
         season.StartDate = req.StartDate;
         season.EndDate = req.EndDate;
@@ -22,10 +26,6 @@ public sealed class UpdateSeasonHandler(AppDbContext db)
 
         await db.SaveChangesAsync(ct);
 
-        return Result.Success(new SeasonDto(
-            season.Id, season.Name,
-            season.StartDate, season.EndDate,
-            season.OpeningTime, season.ClosingTime,
-            season.SlotDurationMinutes));
+        return Result.Success(SeasonDto.From(season));
     }
 }

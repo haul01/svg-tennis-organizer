@@ -10,6 +10,8 @@ export interface MemberListItemDto {
   role: MemberRole;
   isActive: boolean;
   createdAt: string;
+  /** Last login or session refresh (ISO); null if never signed in. Admin list only. */
+  lastActiveAt: string | null;
 }
 
 export interface MemberDetailDto {
