@@ -90,11 +90,15 @@ public sealed class ApiTestEnvironment : IAsyncDisposable
         }
         db.Courts.AddRange(courts);
 
+        // Default season brackets "today" so tests that book a few days ahead
+        // keep passing whatever the calendar date (a fixed 2026 range broke
+        // them as soon as today + 2 days left the year).
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         db.Seasons.Add(new Season
         {
             Name = "Test-Saison",
-            StartDate = seasonStart ?? new DateOnly(2026, 1, 1),
-            EndDate = seasonEnd ?? new DateOnly(2026, 12, 31),
+            StartDate = seasonStart ?? today.AddDays(-30),
+            EndDate = seasonEnd ?? today.AddDays(365),
             OpeningTime = new TimeOnly(6, 0),
             ClosingTime = new TimeOnly(23, 0),
             SlotDurationMinutes = slotMinutes

@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using TennisClub.Api.Common.Time;
+using TennisClub.Api.Features.Seasons.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 
 namespace TennisClub.Api.Features.Reservations.Rules;
 
-public sealed class SlotBoundsAreValidRule(AppDbContext db, TimeProvider time) : IBookingRule
+public sealed class SlotBoundsAreValidRule(AppDbContext db) : IBookingRule
 {
     public async Task<RuleResult> CheckAsync(BookingAttempt a, CancellationToken ct)
     {
@@ -14,7 +16,9 @@ public sealed class SlotBoundsAreValidRule(AppDbContext db, TimeProvider time) :
                 "Start-Zeitpunkt muss vor End-Zeitpunkt liegen.");
         }
 
-        var season = await FindActiveSeasonAsync(db, time, ct);
+        // Slot length comes from the season of the slot's day. A day without
+        // season is reported by SlotIsWithinSeasonRule; stay silent here.
+        var season = await SeasonLookup.ForDateAsync(db, ClubTimeZone.LocalDate(a.StartsAt), ct);
         if (season is null) return RuleResult.Ok();
 
         var totalMinutes = (a.EndsAt - a.StartsAt).TotalMinutes;
@@ -41,14 +45,5 @@ public sealed class SlotBoundsAreValidRule(AppDbContext db, TimeProvider time) :
         }
 
         return RuleResult.Ok();
-    }
-
-    internal static Task<Domain.Entities.Season?> FindActiveSeasonAsync(
-        AppDbContext db, TimeProvider time, CancellationToken ct)
-    {
-        var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
-        return db.Seasons
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.StartDate <= today && s.EndDate >= today, ct);
     }
 }

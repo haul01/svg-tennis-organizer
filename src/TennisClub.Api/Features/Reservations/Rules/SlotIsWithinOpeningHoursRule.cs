@@ -1,14 +1,16 @@
 using TennisClub.Api.Common.Time;
+using TennisClub.Api.Features.Seasons.Shared;
 using TennisClub.Api.Infrastructure.Persistence;
 
 namespace TennisClub.Api.Features.Reservations.Rules;
 
-public sealed class SlotIsWithinOpeningHoursRule(AppDbContext db, TimeProvider time) : IBookingRule
+public sealed class SlotIsWithinOpeningHoursRule(AppDbContext db) : IBookingRule
 {
     public async Task<RuleResult> CheckAsync(BookingAttempt a, CancellationToken ct)
     {
-        var season = await SlotBoundsAreValidRule.FindActiveSeasonAsync(db, time, ct);
-        // No active season is reported by SlotIsWithinSeasonRule; stay silent here.
+        // Opening hours of the season the slot's day belongs to. A day without
+        // season is reported by SlotIsWithinSeasonRule; stay silent here.
+        var season = await SeasonLookup.ForDateAsync(db, ClubTimeZone.LocalDate(a.StartsAt), ct);
         if (season is null) return RuleResult.Ok();
 
         // OpeningTime / ClosingTime are TimeOnly without TZ - compare against

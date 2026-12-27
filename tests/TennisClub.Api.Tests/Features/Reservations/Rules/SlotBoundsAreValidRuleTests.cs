@@ -14,7 +14,7 @@ public class SlotBoundsAreValidRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(slotMinutes: 60);
-        var rule = new SlotBoundsAreValidRule(host.Db, host.Time);
+        var rule = new SlotBoundsAreValidRule(host.Db);
 
         var result = await rule.CheckAsync(
             Slot(DateTimeOffset.Parse("2026-05-16T18:00:00+02:00"), 60),
@@ -28,7 +28,7 @@ public class SlotBoundsAreValidRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(slotMinutes: 60);
-        var rule = new SlotBoundsAreValidRule(host.Db, host.Time);
+        var rule = new SlotBoundsAreValidRule(host.Db);
 
         var result = await rule.CheckAsync(
             Slot(DateTimeOffset.Parse("2026-05-16T18:00:00+02:00"), 45),
@@ -43,7 +43,7 @@ public class SlotBoundsAreValidRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason();
-        var rule = new SlotBoundsAreValidRule(host.Db, host.Time);
+        var rule = new SlotBoundsAreValidRule(host.Db);
 
         var start = DateTimeOffset.Parse("2026-05-16T19:00:00+02:00");
         var end = DateTimeOffset.Parse("2026-05-16T18:00:00+02:00");
@@ -53,5 +53,24 @@ public class SlotBoundsAreValidRuleTests
 
         result.IsValid.Should().BeFalse();
         result.Code.Should().Be("INVALID_BOUNDS");
+    }
+
+    [Fact]
+    public async Task UsesSlotLengthOfTheSlotsSeason_NotTodays()
+    {
+        // Today (15 May) lies in the 60-minute summer season; the winter
+        // season has 30-minute slots. A December booking follows the winter.
+        await using var host = new RuleTestHost();
+        host.AddSeason(
+            start: new DateOnly(2026, 4, 1), end: new DateOnly(2026, 10, 31), slotMinutes: 60);
+        host.AddSeason(
+            start: new DateOnly(2026, 11, 1), end: new DateOnly(2027, 3, 31), slotMinutes: 30);
+        var rule = new SlotBoundsAreValidRule(host.Db);
+
+        var result = await rule.CheckAsync(
+            Slot(DateTimeOffset.Parse("2026-12-10T18:00:00+01:00"), 30),
+            CancellationToken.None);
+
+        result.IsValid.Should().BeTrue();
     }
 }

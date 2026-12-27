@@ -8,8 +8,10 @@ Eine Buchung muss alle neun Regeln erfüllen:
 
 **Strukturelle Regeln (hardcoded):**
 1. `StartsAt < EndsAt`, Dauer entspricht `Season.SlotDurationMinutes`
-2. Slot liegt innerhalb der aktiven Saison (`StartDate..EndDate`)
+2. Für den Tag des Slots ist eine Saison eingerichtet (`StartDate..EndDate`)
 3. Slot liegt innerhalb der Öffnungszeiten (`OpeningTime..ClosingTime`)
+
+**Maßgebliche Saison:** Bei den Regeln 1–3 zählt die Saison, in der der Tag des Slots liegt (Wiener Datum), nicht die Saison von heute. So ist schon am 30.03. eine Buchung für den 01.04. möglich, wenn die neue Saison angelegt ist. Saisons dürfen sich nicht überschneiden; Anlegen und Bearbeiten lehnen Überlappungen mit `SEASON_OVERLAP` ab (`Features/Seasons/Shared/SeasonLookup.cs`).
 4. Court ist aktiv (`IsActive`)
 5. Kein aktiver `CourtBlock` überlappt den Slot
 6. Keine andere aktive `Reservation` überlappt den Slot
@@ -91,7 +93,7 @@ public sealed class MaxAdvanceBookingRule(
 Zu implementierende Rule-Klassen in `Features/Reservations/Rules/`:
 
 - `SlotBoundsAreValidRule` — StartsAt < EndsAt, Dauer passt
-- `SlotIsWithinSeasonRule` — innerhalb aktiver Saison
+- `SlotIsWithinSeasonRule` — für den Slot-Tag ist eine Saison eingerichtet
 - `SlotIsWithinOpeningHoursRule` — innerhalb Öffnungszeiten
 - `CourtIsActiveRule` — Court.IsActive == true
 - `NoCourtBlockExistsRule` — kein überlappender CourtBlock

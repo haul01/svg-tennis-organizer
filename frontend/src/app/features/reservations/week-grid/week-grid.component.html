@@ -49,7 +49,7 @@
   } @else if (!season()) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">event_busy</mat-icon>
-      <p>Zurzeit ist keine Saison aktiv. Buchungen sind nicht möglich.</p>
+      <p>{{ noSeasonMessage() }}</p>
     </div>
   } @else {
     <ul class="legend" aria-label="Zellen-Legende">

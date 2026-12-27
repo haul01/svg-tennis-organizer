@@ -11,7 +11,7 @@ public class SlotIsWithinOpeningHoursRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         var result = await rule.CheckAsync(
             new BookingAttempt(Guid.NewGuid(), 1,
@@ -27,7 +27,7 @@ public class SlotIsWithinOpeningHoursRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         var result = await rule.CheckAsync(
             new BookingAttempt(Guid.NewGuid(), 1,
@@ -44,7 +44,7 @@ public class SlotIsWithinOpeningHoursRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         var result = await rule.CheckAsync(
             new BookingAttempt(Guid.NewGuid(), 1,
@@ -61,7 +61,7 @@ public class SlotIsWithinOpeningHoursRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         // A multi-slot booking 21:00 -> 01:00 next day. The end's time-of-day
         // (01:00) is below ClosingTime, which is exactly what let it slip
@@ -81,7 +81,7 @@ public class SlotIsWithinOpeningHoursRuleTests
     {
         await using var host = new RuleTestHost();
         host.AddSeason(openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         var result = await rule.CheckAsync(
             new BookingAttempt(Guid.NewGuid(), 1,
@@ -93,14 +93,14 @@ public class SlotIsWithinOpeningHoursRuleTests
     }
 
     [Fact]
-    public async Task NoActiveSeason_StaysSilent()
+    public async Task DayWithoutSeason_StaysSilent()
     {
-        // SlotIsWithinSeasonRule owns the NO_SEASON failure; this rule must not duplicate it.
+        // SlotIsWithinSeasonRule owns the OUTSIDE_SEASON failure; this rule must not duplicate it.
         await using var host = new RuleTestHost(DateTimeOffset.Parse("2026-02-01T10:00:00+01:00"));
         host.AddSeason(
             start: new DateOnly(2026, 4, 1),
             end: new DateOnly(2026, 10, 31));
-        var rule = new SlotIsWithinOpeningHoursRule(host.Db, host.Time);
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
 
         var result = await rule.CheckAsync(
             new BookingAttempt(Guid.NewGuid(), 1,
@@ -109,5 +109,29 @@ public class SlotIsWithinOpeningHoursRuleTests
             CancellationToken.None);
 
         result.IsValid.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UsesOpeningHoursOfTheSlotsSeason_NotTodays()
+    {
+        // Today (15 May) lies in the summer season (08-22); the winter season
+        // only opens 10-16. A 09:00 December slot must be rejected.
+        await using var host = new RuleTestHost();
+        host.AddSeason(
+            start: new DateOnly(2026, 4, 1), end: new DateOnly(2026, 10, 31),
+            openingTime: new TimeOnly(8, 0), closingTime: new TimeOnly(22, 0));
+        host.AddSeason(
+            start: new DateOnly(2026, 11, 1), end: new DateOnly(2027, 3, 31),
+            openingTime: new TimeOnly(10, 0), closingTime: new TimeOnly(16, 0));
+        var rule = new SlotIsWithinOpeningHoursRule(host.Db);
+
+        var result = await rule.CheckAsync(
+            new BookingAttempt(Guid.NewGuid(), 1,
+                DateTimeOffset.Parse("2026-12-10T09:00:00+01:00"),
+                DateTimeOffset.Parse("2026-12-10T10:00:00+01:00")),
+            CancellationToken.None);
+
+        result.IsValid.Should().BeFalse();
+        result.Code.Should().Be("OUTSIDE_HOURS");
     }
 }
