@@ -53,6 +53,11 @@ public static class SeedData
                 "Seed:Admin:Email and Seed:Admin:Password must be configured.");
         }
 
+        // Only while there is no admin who can sign in. Otherwise the account would
+        // come back with the configured password once its address was changed.
+        var admins = await userManager.GetUsersInRoleAsync(AdminRole);
+        if (admins.Any(a => a.IsActive)) return;
+
         var existing = await userManager.FindByEmailAsync(admin.Email);
         if (existing is not null) return;
 
