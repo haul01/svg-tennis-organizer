@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using TennisClub.Api.Common.Endpoints;
+using TennisClub.Api.Common.Validation;
 using TennisClub.Api.Domain.Entities;
 using TennisClub.Api.Features.Admin.Diag.SendTestEmail;
 using TennisClub.Api.Features.Admin.Reports.ListReservations;
@@ -90,6 +91,7 @@ builder.Services.AddIdentityCore<Member>(opts =>
     })
     .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<AppDbContext>()
+    .AddErrorDescriber<GermanIdentityErrorDescriber>()
     .AddDefaultTokenProviders();
 
 // JWT configuration.
@@ -252,6 +254,7 @@ builder.Services.AddScoped<ListReservationsHandler>();
 builder.Services.AddBookingRules();
 
 // FluentValidation - pick up all validators in this assembly.
+GermanValidationMessages.Use();
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 
 // Email pipeline.

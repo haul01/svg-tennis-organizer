@@ -10,6 +10,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 
 import { ProfileApi } from '../../core/api/profile.api';
+import { validationFailures } from '../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../core/models/result.model';
 
 @Component({
@@ -68,7 +69,7 @@ export class ChangePasswordDialogComponent {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Passwort konnte nicht geändert werden.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Passwort konnte nicht geändert werden.');
       }

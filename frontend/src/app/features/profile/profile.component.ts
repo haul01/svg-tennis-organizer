@@ -13,6 +13,7 @@ import { firstValueFrom } from 'rxjs';
 import { ProfileApi } from '../../core/api/profile.api';
 import { AuthService } from '../../core/auth/auth.service';
 import { ProfileDto } from '../../core/models/profile.model';
+import { validationFailures } from '../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../core/models/result.model';
 import { ChangePasswordDialogComponent } from './change-password-dialog.component';
 
@@ -71,7 +72,7 @@ export class ProfileComponent {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Änderungen konnten nicht gespeichert werden.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Änderungen konnten nicht gespeichert werden.');
       }

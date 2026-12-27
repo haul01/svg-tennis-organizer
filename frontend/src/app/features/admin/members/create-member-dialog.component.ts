@@ -12,6 +12,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { MembersApi } from '../../../core/api/members.api';
 import { MEMBER_ROLES, MemberDetailDto, MemberRole } from '../../../core/models/member.model';
+import { validationFailures } from '../../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 
 @Component({
@@ -68,7 +69,7 @@ export class CreateMemberDialogComponent {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Mitglied konnte nicht angelegt werden.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Mitglied konnte nicht angelegt werden.');
       }
