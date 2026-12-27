@@ -1,3 +1,4 @@
+using FluentAssertions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +18,9 @@ using TennisClub.Api.Infrastructure.Persistence;
 using TennisClub.Api.Infrastructure.Persistence.Seed;
 
 namespace TennisClub.Api.Tests.TestInfrastructure;
+
+/// <summary>What another request does to the member row mid-login/refresh.</summary>
+public enum ConcurrentMemberChange { AdminEdit, FailedLogin }
 
 /// <summary>
 /// Spins up an in-memory SQLite-backed DI container with just enough of the
@@ -168,6 +172,57 @@ public sealed class AuthTestHost : IAsyncDisposable
         db.RefreshTokens.Add(token);
         await db.SaveChangesAsync();
         return token;
+    }
+
+    /// <summary>
+    /// A token service that first runs <paramref name="interleave"/>. Handlers
+    /// create the access token after loading the member and before saving, so
+    /// this reproduces another request changing the member in between.
+    /// </summary>
+    public JwtTokenService JwtServiceThatRunsFirst(Func<Task> interleave) =>
+        new(JwtSettings, new InterleavingTimeProvider(Time, interleave));
+
+    public async Task ChangeMemberAsync(Guid memberId, ConcurrentMemberChange change)
+    {
+        using var scope = Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<Member>>();
+        var user = (await users.FindByIdAsync(memberId.ToString()))!;
+        if (change == ConcurrentMemberChange.AdminEdit) user.FirstName = "Geändert";
+
+        var result = change == ConcurrentMemberChange.FailedLogin
+            ? await users.AccessFailedAsync(user)
+            : await users.UpdateAsync(user);
+        result.Succeeded.Should().BeTrue();
+    }
+
+    /// <summary>The interleaved change is kept and the activity is recorded.</summary>
+    public async Task AssertChangeSurvivedAsync(Guid memberId, ConcurrentMemberChange change)
+    {
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var member = await db.Users.AsNoTracking().SingleAsync(u => u.Id == memberId);
+
+        member.LastActiveAt.Should().Be(Time.GetUtcNow());
+        if (change == ConcurrentMemberChange.AdminEdit)
+            member.FirstName.Should().Be("Geändert");
+        else
+            member.AccessFailedCount.Should().Be(1);
+    }
+
+    private sealed class InterleavingTimeProvider(TimeProvider inner, Func<Task> interleave)
+        : TimeProvider
+    {
+        private bool _done;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            if (!_done)
+            {
+                _done = true;
+                interleave().GetAwaiter().GetResult();
+            }
+            return inner.GetUtcNow();
+        }
     }
 
     public async ValueTask DisposeAsync()

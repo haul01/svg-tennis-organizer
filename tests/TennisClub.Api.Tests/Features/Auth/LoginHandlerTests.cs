@@ -170,4 +170,27 @@ public class LoginHandlerTests : IAsyncLifetime
         var member = await db.Users.SingleAsync(u => u.Email == "gina@club.test");
         member.LastActiveAt.Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(ConcurrentMemberChange.AdminEdit)]
+    [InlineData(ConcurrentMemberChange.FailedLogin)]
+    public async Task Login_MemberChangedConcurrently_StillSucceeds(ConcurrentMemberChange change)
+    {
+        // The member row carries Identity's ConcurrencyStamp. Recording the
+        // activity must never turn someone else's edit into a failed login.
+        var seeded = await _host.SeedMemberAsync("hanna@club.test", "Hanna123!");
+        using var scope = _host.Services.CreateScope();
+        var handler = new LoginHandler(
+            scope.ServiceProvider.GetRequiredService<UserManager<Member>>(),
+            scope.ServiceProvider.GetRequiredService<AppDbContext>(),
+            _host.JwtServiceThatRunsFirst(() => _host.ChangeMemberAsync(seeded.Id, change)),
+            _host.JwtSettings,
+            _host.Time);
+
+        var result = await handler.HandleAsync(
+            new LoginRequest("hanna@club.test", "Hanna123!"), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _host.AssertChangeSurvivedAsync(seeded.Id, change);
+    }
 }
