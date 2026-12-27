@@ -80,7 +80,9 @@ services:
       # internet, switch to the Caddy automatic-HTTPS config and bind 80/443.
       - "127.0.0.1:8080:80"
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # The directory, not the file: git replaces changed files, and a
+      # single mounted file would keep showing the old version.
+      - ./caddy:/etc/caddy:ro
       - ../frontend/dist/frontend/browser:/srv/app:ro
       - ./data/caddy:/data
       - ./data/caddy-config:/config
