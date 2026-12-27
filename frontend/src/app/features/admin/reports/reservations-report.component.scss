@@ -42,6 +42,7 @@
 
   &__actions {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--tc-space-xs);
     align-self: center;

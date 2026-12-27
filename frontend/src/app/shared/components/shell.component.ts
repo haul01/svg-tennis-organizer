@@ -24,12 +24,30 @@ import { AuthService } from '../../core/auth/auth.service';
       <a routerLink="/reservations" class="brand" aria-label="Startseite">
         <img src="assets/logo.png" alt="SV Gramastetten" class="brand__logo" />
       </a>
-      <nav class="nav">
-        <a mat-button routerLink="/reservations" routerLinkActive="active">Platzbelegung</a>
-        <a mat-button routerLink="/reservations/mine" routerLinkActive="active">Meine Buchungen</a>
-        <a mat-button routerLink="/profile" routerLinkActive="active">Profil</a>
+      <!-- On phones this becomes a tab bar at the bottom of the screen. -->
+      <nav class="nav" aria-label="Hauptmenü">
+        <a
+          mat-button
+          routerLink="/reservations"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: true }"
+        >
+          <mat-icon class="nav__icon" fontSet="material-symbols-outlined">calendar_month</mat-icon>
+          Platzbelegung
+        </a>
+        <a mat-button routerLink="/reservations/mine" routerLinkActive="active">
+          <mat-icon class="nav__icon" fontSet="material-symbols-outlined">event_available</mat-icon>
+          Meine Buchungen
+        </a>
+        <a mat-button routerLink="/profile" routerLinkActive="active">
+          <mat-icon class="nav__icon" fontSet="material-symbols-outlined">person</mat-icon>
+          Profil
+        </a>
         @if (auth.isAdmin()) {
-          <a mat-button routerLink="/admin" routerLinkActive="active">Admin</a>
+          <a mat-button routerLink="/admin" routerLinkActive="active">
+            <mat-icon class="nav__icon" fontSet="material-symbols-outlined">shield_person</mat-icon>
+            Admin
+          </a>
         }
       </nav>
       <span class="spacer"></span>
@@ -63,8 +81,42 @@ import { AuthService } from '../../core/auth/auth.service';
     .nav { display: flex; gap: 0.5rem; }
     .nav a { color: inherit; }
     .nav .active { font-weight: 600; }
+    .nav .nav__icon { display: none; }
     .spacer { flex: 1; }
     .content { flex: 1; padding: 1.5rem; }
+
+    /* The bar needs up to 590px in one line; keep 640px in step with the
+       snackbar offset in styles.scss. */
+    @media (max-width: 640px) {
+      .nav {
+        position: fixed;
+        inset: auto 0 0;
+        z-index: 10;
+        gap: 0;
+        background: var(--tc-surface-container-lowest);
+        border-top: 1px solid var(--tc-outline-variant);
+      }
+      .nav a {
+        flex: 1 1 auto;
+        flex-direction: column;
+        min-width: 0;
+        height: 64px;
+        padding: 0 4px;
+        border-radius: 0;
+        font-size: 11px;
+        letter-spacing: 0;
+        color: var(--tc-on-surface-variant);
+      }
+      .nav .active { color: var(--tc-deep-navy); }
+      .nav .nav__icon {
+        display: block;
+        margin: 0 0 4px;
+        font-size: 24px;
+        width: 24px;
+        height: 24px;
+      }
+      .content { padding: 1rem 1rem calc(64px + 1.5rem); }
+    }
   `
 })
 export class ShellComponent {
