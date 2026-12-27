@@ -33,13 +33,6 @@
         </p>
       </hgroup>
 
-      @if (errorMessage(); as msg) {
-        <div class="error-banner" role="alert">
-          <mat-icon fontSet="material-symbols-outlined">error</mat-icon>
-          <span>{{ msg }}</span>
-        </div>
-      }
-
       <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
         <fieldset class="fieldset">
           <legend>Persönliche Daten</legend>
@@ -217,6 +210,14 @@
             <p class="field-error">Bitte die Statuten bestätigen, um fortzufahren.</p>
           }
         </fieldset>
+
+        <!-- Next to the button: on a phone the top of this long form is out of sight. -->
+        @if (errorMessage(); as msg) {
+          <div class="error-banner" role="alert">
+            <mat-icon fontSet="material-symbols-outlined">error</mat-icon>
+            <span>{{ msg }}</span>
+          </div>
+        }
 
         <button
           mat-flat-button

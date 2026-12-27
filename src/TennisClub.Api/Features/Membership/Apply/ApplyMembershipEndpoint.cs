@@ -1,5 +1,6 @@
 using FluentValidation;
 using TennisClub.Api.Common.Endpoints;
+using TennisClub.Api.Common.Results;
 
 namespace TennisClub.Api.Features.Membership.Apply;
 
@@ -16,7 +17,9 @@ public sealed class ApplyMembershipEndpoint : IEndpoint
                 if (!validation.IsValid)
                     return Results.ValidationProblem(validation.ToDictionary());
 
-                await handler.HandleAsync(req, ct);
+                var result = await handler.HandleAsync(req, ct);
+                if (!result.IsSuccess) return result.ToHttpResult();
+
                 return Results.Ok(new
                 {
                     message = "Vielen Dank! Deine Beitrittserklärung ist bei uns eingegangen."
