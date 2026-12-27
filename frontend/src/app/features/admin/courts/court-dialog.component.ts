@@ -16,6 +16,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { CourtsApi } from '../../../core/api/courts.api';
 import { CourtDto } from '../../../core/models/court.model';
+import { validationFailures } from '../../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 
 export interface CourtDialogData {
@@ -86,7 +87,7 @@ export class CourtDialogComponent {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Speichern fehlgeschlagen.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Speichern fehlgeschlagen.');
       }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+using TennisClub.Api.Common.Time;
 using TennisClub.Api.Infrastructure.Email;
 
 namespace TennisClub.Api.Features.Membership.Apply;
@@ -13,7 +14,7 @@ public sealed class ApplyMembershipHandler(
 {
     public async Task HandleAsync(ApplyMembershipRequest req, CancellationToken ct)
     {
-        var submittedAt = time.GetUtcNow();
+        var submittedAt = ClubTimeZone.LocalDateTime(time.GetUtcNow());
         var feeLabel = MembershipFeeTiers.Label(req.FeeTier);
 
         // Admin recipient: dedicated config wins, otherwise the SMTP From

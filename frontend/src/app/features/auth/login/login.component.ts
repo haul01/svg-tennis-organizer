@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -39,6 +40,12 @@ export class LoginComponent {
   readonly errorMessage = signal<string | null>(null);
   readonly passwordVisible = signal(false);
   readonly currentYear = new Date().getFullYear();
+
+  constructor() {
+    // When a session ends while a dialog is open, the dialog would otherwise
+    // stay on top of the login form.
+    inject(MatDialog).closeAll();
+  }
 
   togglePasswordVisibility(): void {
     this.passwordVisible.update(v => !v);

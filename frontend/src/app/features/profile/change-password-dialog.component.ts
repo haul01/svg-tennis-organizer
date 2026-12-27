@@ -10,6 +10,8 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 
 import { ProfileApi } from '../../core/api/profile.api';
+import { AuthService } from '../../core/auth/auth.service';
+import { validationFailures } from '../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../core/models/result.model';
 
 @Component({
@@ -30,6 +32,7 @@ import { ApiError, ValidationFailure } from '../../core/models/result.model';
 export class ChangePasswordDialogComponent {
   private readonly fb = inject(FormBuilder);
   private readonly api = inject(ProfileApi);
+  private readonly auth = inject(AuthService);
   private readonly dialogRef = inject(MatDialogRef<ChangePasswordDialogComponent, boolean>);
 
   readonly submitting = signal(false);
@@ -62,13 +65,15 @@ export class ChangePasswordDialogComponent {
 
     const { currentPassword, newPassword } = this.form.getRawValue();
     try {
-      await firstValueFrom(this.api.changePassword({ currentPassword, newPassword }));
+      const session = await firstValueFrom(
+        this.api.changePassword({ currentPassword, newPassword }));
+      this.auth.adoptSession(session);
       this.dialogRef.close(true);
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Passwort konnte nicht geändert werden.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Passwort konnte nicht geändert werden.');
       }

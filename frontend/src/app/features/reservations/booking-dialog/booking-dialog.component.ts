@@ -106,8 +106,9 @@ export class BookingDialogComponent {
     const slot = this.data.slotMinutes;
     const max = this.data.maxSlots;
     // Anything under 1 h is too short for a typical match - start the
-    // pick list at whatever slot count brings us to 60 min.
-    const min = Math.max(1, Math.round(60 / slot));
+    // pick list at whatever slot count brings us to 60 min. If the cap
+    // does not allow that much, offer the longest possible booking.
+    const min = Math.min(max, Math.max(1, Math.round(60 / slot)));
     const opts: DurationOption[] = [];
     for (let n = min; n <= max; n++) {
       opts.push({ slots: n, label: formatDuration(n * slot) });

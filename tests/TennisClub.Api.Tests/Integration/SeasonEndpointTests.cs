@@ -97,6 +97,22 @@ public class SeasonEndpointTests(PostgresFixture sql) : IAsyncLifetime
         body!.Failures.Should().ContainSingle(f => f.Code == "SEASON_OVERLAP");
     }
 
+    [Theory]
+    [InlineData("08:59", HttpStatusCode.BadRequest)]
+    [InlineData("09:00", HttpStatusCode.Created)]
+    public async Task Create_NeedsRoomForAtLeastOneSlot(string closing, HttpStatusCode expected)
+    {
+        var client = await AdminClientAsync();
+
+        var response = await client.PostAsJsonAsync("/api/seasons",
+            CreateRequest("Sommersaison 2031", SummerStart, SummerEnd)
+                with { ClosingTime = TimeOnly.Parse(closing) }); // opens 08:00, 60 minute slots
+
+        response.StatusCode.Should().Be(expected);
+        if (expected == HttpStatusCode.BadRequest)
+            (await response.Content.ReadAsStringAsync()).Should().Contain("mindestens ein Slot passen");
+    }
+
     [Fact]
     public async Task Create_AsMember_Returns403()
     {

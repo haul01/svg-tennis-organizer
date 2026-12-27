@@ -265,7 +265,8 @@
     }
   }
 
-  &--past {
+  &--past,
+  &--closed {
     cursor: default;
     background: var(--tc-surface-container-low);
     opacity: 0.5;

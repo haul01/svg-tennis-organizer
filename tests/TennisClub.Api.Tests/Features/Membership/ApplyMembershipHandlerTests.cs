@@ -11,11 +11,12 @@ public class ApplyMembershipHandlerTests
 {
     private static (ApplyMembershipHandler Handler, EmailQueue Queue) Build(
         string adminEmail = "admin@club.test",
-        string smtpFrom = "noreply@club.test")
+        string smtpFrom = "noreply@club.test",
+        string now = "2026-05-20T10:00:00Z")
     {
         var queue = new EmailQueue();
         var renderer = new EmailTemplateRenderer();
-        var time = new FakeTimeProvider(DateTimeOffset.Parse("2026-05-20T10:00:00Z"));
+        var time = new FakeTimeProvider(DateTimeOffset.Parse(now));
 
         var handler = new ApplyMembershipHandler(
             queue,
@@ -39,6 +40,21 @@ public class ApplyMembershipHandlerTests
             Email: "anna@example.com",
             FeeTier: MembershipFeeTiers.AdultE100,
             Comment: "Freue mich auf die Saison.");
+
+    [Theory]
+    [InlineData("2026-05-20T10:00:00Z", "20.05.2026 12:00")] // summer time
+    [InlineData("2026-12-31T23:30:00Z", "01.01.2027 00:30")] // already the next year in Vienna
+    public async Task AdminMail_ShowsLocalTime(string now, string expected)
+    {
+        var (handler, queue) = Build(now: now);
+        await handler.HandleAsync(SampleRequest(), CancellationToken.None);
+
+        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
+        {
+            msg.HtmlBody.Should().Contain($"Eingegangen am {expected}.");
+            break;
+        }
+    }
 
     [Fact]
     public async Task SendsBothMails()

@@ -17,6 +17,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 
 import { SeasonsApi } from '../../../core/api/seasons.api';
+import { validationFailures } from '../../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 import { SeasonDto, SeasonRequest } from '../../../core/models/season.model';
 import { fromIsoDate, toIsoDate } from '../../../shared/utils/date-format';
@@ -111,7 +112,7 @@ export class SeasonDialogComponent {
       this.ref.close(saved);
     } catch (err) {
       if (err instanceof HttpErrorResponse && err.status === 400) {
-        const failures = extractFailures(err);
+        const failures = validationFailures(err);
         this.failures.set(failures);
         this.errorMessage.set(
           (err.error as ApiError | undefined)?.error
@@ -139,22 +140,18 @@ function seasonRangeValidator(group: AbstractControl): ValidationErrors | null {
 
   const errors: ValidationErrors = {};
   if (start && end && end < start) errors['dateOrder'] = true;
-  // "HH:mm" strings compare correctly as text.
-  if (opening && closing && closing <= opening) errors['timeOrder'] = true;
+  if (opening && closing) {
+    const slot = group.get('slotDurationMinutes')?.value as number;
+    // "HH:mm" strings compare correctly as text.
+    if (closing <= opening) errors['timeOrder'] = true;
+    else if (slot > minutes(closing) - minutes(opening)) errors['noSlot'] = true;
+  }
   return Object.keys(errors).length > 0 ? errors : null;
 }
 
-/**
- * The 400 body is either the Result pattern ({ error, failures }, e.g.
- * SEASON_OVERLAP) or ASP.NET's ProblemDetails ({ errors: { field: [msg] } })
- * from FluentValidation. Normalise both into a failure list.
- */
-function extractFailures(err: HttpErrorResponse): ValidationFailure[] {
-  const body = err.error as (ApiError & { errors?: Record<string, string[]> }) | undefined;
-  if (body?.failures?.length) return body.failures;
-  return Object.values(body?.errors ?? {})
-    .flat()
-    .map((message, i) => ({ code: `VALIDATION_${i}`, message }));
+function minutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
 }
 
 function padTime(hhmm: string): string {

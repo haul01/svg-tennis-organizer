@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, finalize, map, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, finalize, firstValueFrom, from, map, shareReplay, tap } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
 import { AuthResponse } from '../models/auth-response.model';
@@ -9,6 +9,7 @@ import { CurrentUser } from '../models/current-user.model';
 
 const ACCESS_KEY = 'tc.accessToken';
 const REFRESH_KEY = 'tc.refreshToken';
+const REFRESH_LOCK = 'tc.refresh';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -72,18 +73,50 @@ export class AuthService {
     // exactly once and every caller retries with the same fresh access token.
     if (this.refreshInFlight) return this.refreshInFlight;
 
-    const token = localStorage.getItem(REFRESH_KEY);
-    if (!token) return throwError(() => new Error('no_refresh_token'));
-
-    this.refreshInFlight = this.http
-      .post<AuthResponse>(`${this.baseUrl}/refresh`, { refreshToken: token })
-      .pipe(
-        tap(res => this.persistTokens(res)),
-        map(res => res.accessToken),
-        finalize(() => { this.refreshInFlight = null; }),
-        shareReplay(1)
-      );
+    this.refreshInFlight = from(this.rotateTokens()).pipe(
+      finalize(() => { this.refreshInFlight = null; }),
+      shareReplay(1)
+    );
     return this.refreshInFlight;
+  }
+
+  /**
+   * Spends the stored refresh token. All tabs share it via localStorage, so
+   * the same single-use problem exists between tabs (e.g. when the browser
+   * restores two of them). A lock makes them take turns, and whoever comes
+   * second finds the tokens already renewed and uses those.
+   */
+  private async rotateTokens(): Promise<string> {
+    const presented = localStorage.getItem(REFRESH_KEY);
+
+    const rotate = async (): Promise<string> => {
+      const current = localStorage.getItem(REFRESH_KEY);
+      if (!current) throw new Error('no_refresh_token');
+
+      const access = this.getAccessToken();
+      if (current !== presented && access) {
+        this._currentUser.set(decodeUser(access));
+        return access;
+      }
+
+      const res = await firstValueFrom(
+        this.http.post<AuthResponse>(`${this.baseUrl}/refresh`, { refreshToken: current }));
+      this.persistTokens(res);
+      return res.accessToken;
+    };
+
+    // The Web Locks API needs a secure context; without it only the
+    // per-tab sharing above applies.
+    const locks = (navigator as Partial<Navigator>).locks;
+    return locks ? locks.request(REFRESH_LOCK, rotate) : rotate();
+  }
+
+  /**
+   * Takes over tokens issued outside login/refresh. Changing the password
+   * ends every session and hands this device a new one.
+   */
+  adoptSession(res: AuthResponse): void {
+    this.persistTokens(res);
   }
 
   logout(): void {
@@ -101,8 +134,8 @@ export class AuthService {
   }
 
   /**
-   * Called by the HTTP interceptor after a 401 retry fails. Keeps the UX
-   * quiet and routes back to login without triggering another /logout call.
+   * Called by the HTTP interceptor when the session cannot be renewed. Keeps
+   * the UX quiet and routes back to login without another /logout call.
    */
   forceLogout(): void {
     this.clearSession();
@@ -121,15 +154,19 @@ export class AuthService {
     this._currentUser.set(null);
   }
 
+  /**
+   * An expired access token does not end the session: with a refresh token at
+   * hand the first API call renews it. If the server refuses, the interceptor
+   * sends the member to the login.
+   */
   private readInitialUser(): CurrentUser | null {
     const token = localStorage.getItem(ACCESS_KEY);
     if (!token) return null;
     try {
       const payload = decodePayload(token);
       const exp = payload['exp'];
-      if (typeof exp === 'number' && exp * 1000 <= Date.now()) {
-        return null;
-      }
+      const expired = typeof exp === 'number' && exp * 1000 <= Date.now();
+      if (expired && !localStorage.getItem(REFRESH_KEY)) return null;
       return userFromPayload(payload);
     } catch {
       return null;
@@ -146,8 +183,9 @@ function decodePayload(token: string): Record<string, unknown> {
   if (parts.length !== 3) throw new Error('Malformed JWT');
   const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
   const padded = base64 + '=='.slice(0, (4 - (base64.length % 4)) % 4);
-  const json = atob(padded);
-  return JSON.parse(json) as Record<string, unknown>;
+  // atob() yields one character per byte; names with umlauts are UTF-8.
+  const bytes = Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
 }
 
 function userFromPayload(payload: Record<string, unknown>): CurrentUser {

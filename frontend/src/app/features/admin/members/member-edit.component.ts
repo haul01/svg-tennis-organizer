@@ -17,6 +17,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { MembersApi } from '../../../core/api/members.api';
 import { MEMBER_ROLES, MemberDetailDto, MemberRole } from '../../../core/models/member.model';
+import { validationFailures } from '../../../core/http/api-error';
 import { ApiError, ValidationFailure } from '../../../core/models/result.model';
 import {
   ConfirmDialogComponent,
@@ -94,7 +95,7 @@ export class MemberEditComponent {
       if (err instanceof HttpErrorResponse && err.status === 400) {
         const body = err.error as ApiError | undefined;
         this.errorMessage.set(body?.error ?? 'Änderungen konnten nicht gespeichert werden.');
-        this.failures.set(body?.failures ?? []);
+        this.failures.set(validationFailures(err));
       } else {
         this.errorMessage.set('Änderungen konnten nicht gespeichert werden.');
       }

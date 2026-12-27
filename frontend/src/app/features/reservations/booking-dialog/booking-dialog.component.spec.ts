@@ -1,0 +1,36 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+
+import { BookingDialogComponent, BookingDialogData } from './booking-dialog.component';
+
+describe('BookingDialogComponent durations', () => {
+  function open(slotMinutes: number, maxSlots: number): BookingDialogComponent {
+    const data: BookingDialogData = {
+      courtId: 1, courtName: 'Platz 1', startsAt: new Date(2027, 4, 1, 10), slotMinutes, maxSlots,
+      guestMembershipPromptText: ''
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: MatDialogRef, useValue: { close: () => undefined } },
+        { provide: MAT_DIALOG_DATA, useValue: data }
+      ]
+    });
+    return TestBed.createComponent(BookingDialogComponent).componentInstance;
+  }
+
+  it.each([
+    [60, 2, ['1 h', '2 h']],
+    [30, 4, ['1 h', '1 h 30 min', '2 h']],
+    // The cap allows less than an hour: offer what is possible.
+    [30, 1, ['30 min']],
+    [15, 2, ['30 min']]
+  ])('%i minute slots, at most %i', (slotMinutes, maxSlots, labels) => {
+    const dialog = open(slotMinutes, maxSlots);
+    expect(dialog.durationOptions().map(o => o.label)).toEqual(labels);
+    expect(dialog.durationOptions().map(o => o.slots)).toContain(dialog.slotsCount());
+  });
+});

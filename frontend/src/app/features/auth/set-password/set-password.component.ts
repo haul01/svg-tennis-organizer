@@ -16,6 +16,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { validationFailures } from '../../../core/http/api-error';
 
 @Component({
   selector: 'app-set-password',
@@ -89,7 +90,7 @@ export class SetPasswordComponent {
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
         const fallback = 'Der Link ist ungültig oder abgelaufen. Bitte fordere einen neuen an.';
-        this.errorMessage.set(extractServerMessage(err) ?? fallback);
+        this.errorMessage.set(err.error?.error ?? validationFailures(err)[0]?.message ?? fallback);
       }
     });
   }
@@ -99,22 +100,4 @@ function passwordsMatchValidator(group: AbstractControl): ValidationErrors | nul
   const a = group.get('newPassword')?.value;
   const b = group.get('confirmPassword')?.value;
   return a && b && a !== b ? { passwordsMismatch: true } : null;
-}
-
-/**
- * The backend returns two different 400 shapes: the Result pattern
- * ({ error, failures }) for handler/business failures, and ASP.NET's
- * ProblemDetails ({ errors: { field: [msg] } }) for FluentValidation
- * failures (e.g. password too short). Read both so a password-policy error
- * surfaces as itself instead of the misleading "link expired" fallback.
- */
-function extractServerMessage(err: HttpErrorResponse): string | undefined {
-  const body = err.error as
-    | { error?: string; failures?: { message: string }[]; errors?: Record<string, string[]> }
-    | undefined;
-  if (!body) return undefined;
-  if (body.error) return body.error;
-  if (body.failures?.length) return body.failures[0].message;
-  const firstField = body.errors && Object.values(body.errors).find(m => m?.length);
-  return firstField?.[0];
 }

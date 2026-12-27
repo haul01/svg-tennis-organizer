@@ -35,5 +35,13 @@ public sealed class SeasonFieldsValidator : AbstractValidator<ISeasonFields>
         RuleFor(x => x.SlotDurationMinutes)
             .InclusiveBetween(15, 240)
             .WithMessage("Slot-Dauer muss zwischen 15 und 240 Minuten liegen.");
+
+        // Otherwise the season looks fine but nobody can ever book in it.
+        // Only with a valid order: TimeOnly differences wrap around midnight.
+        RuleFor(x => x.SlotDurationMinutes)
+            .Must((season, minutes) =>
+                TimeSpan.FromMinutes(minutes) <= season.ClosingTime - season.OpeningTime)
+            .WithMessage("In die Öffnungszeiten muss mindestens ein Slot passen.")
+            .When(x => x.ClosingTime > x.OpeningTime);
     }
 }

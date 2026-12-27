@@ -71,6 +71,11 @@
         Die Schlusszeit muss nach der Öffnungszeit liegen.
       </p>
     }
+    @if (form.hasError('noSlot')) {
+      <p class="hint hint--error" role="alert">
+        In die Öffnungszeiten muss mindestens ein Slot passen.
+      </p>
+    }
 
     <p class="hint">
       Saisons dürfen sich nicht überschneiden. Für jeden Tag gelten die

@@ -11,6 +11,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { firstValueFrom } from 'rxjs';
 
+import { validationFailures } from '../../core/http/api-error';
 import {
   ApplyMembershipRequest,
   MembershipApplyApi,
@@ -121,9 +122,11 @@ export class MembershipApplyComponent {
           );
         } else {
           const body = err.error as { error?: string } | undefined;
+          const reasons = validationFailures(err).map(f => f.message).join(' ');
           this.errorMessage.set(
             body?.error
-              ?? 'Der Antrag konnte nicht übermittelt werden. Bitte später erneut versuchen.'
+              ?? (reasons
+                || 'Der Antrag konnte nicht übermittelt werden. Bitte später erneut versuchen.')
           );
         }
       } else {

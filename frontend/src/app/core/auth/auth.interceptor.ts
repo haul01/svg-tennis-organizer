@@ -26,15 +26,28 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       }
 
       // Try one refresh; retry the original request with the new token.
+      // catchError sits before switchMap on purpose: it must only see errors
+      // of the refresh itself. A 400/409 of the retried request is an ordinary
+      // answer for the caller and says nothing about the session.
       return auth.refresh().pipe(
+        catchError((refreshErr: unknown) => {
+          if (endsSession(refreshErr)) auth.forceLogout();
+          return throwError(() => refreshErr);
+        }),
         switchMap(newToken =>
           next(req.clone({ setHeaders: { Authorization: `Bearer ${newToken}` } }))
-        ),
-        catchError(refreshErr => {
-          auth.forceLogout();
-          return throwError(() => refreshErr);
-        })
+        )
       );
     })
   );
 };
+
+/**
+ * Only a definitive "no" ends the session: no refresh token left, or the
+ * server refused it. Being offline or a 5xx is temporary, so the member stays
+ * signed in and can simply try again.
+ */
+function endsSession(err: unknown): boolean {
+  if (!(err instanceof HttpErrorResponse)) return true;
+  return err.status === 400 || err.status === 401;
+}
