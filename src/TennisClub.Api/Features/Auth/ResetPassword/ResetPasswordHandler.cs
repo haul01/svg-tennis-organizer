@@ -50,6 +50,7 @@ public sealed class ResetPasswordHandler(
         // A reset is often the reaction to a stolen password, so whoever is
         // signed in with the old one has to go.
         await MemberSessions.RevokeAllAsync(db, user.Id, time.GetUtcNow(), ct);
+        await MemberSessions.LiftLockoutAsync(db, user.Id, ct);
         await transaction.CommitAsync(ct);
 
         return Result.Success();
