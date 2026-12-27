@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, Input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import {
   AbstractControl,
   FormBuilder,
@@ -38,9 +38,11 @@ export class SetPasswordComponent {
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
-  // withComponentInputBinding(): query string params land here as @Input.
-  @Input() email = '';
-  @Input() token = '';
+  // withComponentInputBinding(): query string params land here. Signal
+  // inputs keep missingTokenOrEmail reactive; with plain @Input fields the
+  // computed() had no signal dependencies and never re-evaluated.
+  readonly email = input('');
+  readonly token = input('');
 
   readonly form = this.fb.nonNullable.group(
     {
@@ -56,7 +58,7 @@ export class SetPasswordComponent {
   readonly confirmPwVisible = signal(false);
   readonly currentYear = new Date().getFullYear();
 
-  readonly missingTokenOrEmail = computed(() => !this.email || !this.token);
+  readonly missingTokenOrEmail = computed(() => !this.email() || !this.token());
 
   toggleNewPwVisibility(): void {
     this.newPwVisible.update(v => !v);
@@ -76,7 +78,7 @@ export class SetPasswordComponent {
     this.errorMessage.set(null);
 
     const { newPassword } = this.form.getRawValue();
-    this.auth.resetPassword(this.email, this.token, newPassword).subscribe({
+    this.auth.resetPassword(this.email(), this.token(), newPassword).subscribe({
       next: () => {
         this.submitting.set(false);
         this.snackBar.open('Passwort gesetzt. Du kannst dich jetzt anmelden.', 'OK', {

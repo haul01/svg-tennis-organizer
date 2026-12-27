@@ -33,7 +33,6 @@ function reloadOnceForChunkError(reason: string): void {
   const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) ?? 0);
   if (Date.now() - last < CHUNK_RELOAD_COOLDOWN_MS) return;
   sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
-  // eslint-disable-next-line no-console
   console.warn('Chunk load error, reloading page:', reason);
   location.reload();
 }
