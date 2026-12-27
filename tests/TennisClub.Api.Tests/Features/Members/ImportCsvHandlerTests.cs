@@ -39,7 +39,8 @@ public class ImportCsvHandlerTests : IAsyncLifetime
 
         return new ImportCsvHandler(
             sp.GetRequiredService<UserManager<Member>>(),
-            createHandler);
+            createHandler,
+            new CreateMemberValidator());
     }
 
     private static Stream Csv(string text) =>
