@@ -30,6 +30,16 @@ public class DbUpdateExceptionExtensionsTests
         Wrap(PostgresErrorCodes.DeadlockDetected).IsDeadlock().Should().BeTrue();
     }
 
+    [Fact]
+    public void IsDeadlock_WrappedAsTransientFailure_ReturnsTrue()
+    {
+        // The shape EF Core actually throws for a deadlock.
+        var ex = new InvalidOperationException(
+            "transient failure", Wrap(PostgresErrorCodes.DeadlockDetected));
+
+        ex.IsDeadlock().Should().BeTrue();
+    }
+
     [Theory]
     [InlineData(PostgresErrorCodes.UniqueViolation)]
     [InlineData(PostgresErrorCodes.ExclusionViolation)]
