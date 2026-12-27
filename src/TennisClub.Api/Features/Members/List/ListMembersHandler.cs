@@ -27,13 +27,17 @@ public sealed class ListMembersHandler(AppDbContext db)
         {
             // Postgres compares LIKE case-sensitively, hence ILIKE. The term is
             // plain text: "_" (common in addresses) and "%" are no wildcards.
-            var term = search.Trim()
-                .Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
-            var pattern = $"%{term}%";
-            query = query.Where(x =>
-                EF.Functions.ILike(x.Member.FirstName, pattern, @"\") ||
-                EF.Functions.ILike(x.Member.LastName, pattern, @"\") ||
-                EF.Functions.ILike(x.Member.Email!, pattern, @"\"));
+            // Every word has to match somewhere, so "Anna Huber" and "Huber Anna"
+            // both find the member although the names are separate columns.
+            foreach (var word in search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var pattern = "%" + word
+                    .Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_") + "%";
+                query = query.Where(x =>
+                    EF.Functions.ILike(x.Member.FirstName, pattern, @"\") ||
+                    EF.Functions.ILike(x.Member.LastName, pattern, @"\") ||
+                    EF.Functions.ILike(x.Member.Email!, pattern, @"\"));
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(status))

@@ -35,6 +35,10 @@ public class MemberSearchTests(PostgresFixture sql) : IAsyncLifetime
     [InlineData("öller")]
     [InlineData("ÖLLER")]
     [InlineData("OE_")] // literal underscore, not "any character"
+    [InlineData("Öller Huber", 1)]
+    [InlineData("huber  öll", 1)] // any order, parts of the names
+    [InlineData("Max Huber", 1)] // first name and e-mail address
+    [InlineData("Öller Muster", 0)] // names of two different members
     [InlineData("%", 0)]
     [InlineData(@"\", 0)]
     public async Task Search_IgnoresCaseAndTakesTheTermLiterally(string term, int? hits = null)
@@ -43,7 +47,7 @@ public class MemberSearchTests(PostgresFixture sql) : IAsyncLifetime
             $"/api/members?search={Uri.EscapeDataString(term)}");
 
         if (hits is not null) found.Should().HaveCount(hits.Value);
-        if (hits != 0) found.Should().Contain(m => m.LastName == "Huber");
+        if (hits != 0 && term != "Max Huber") found.Should().Contain(m => m.LastName == "Huber");
         if (term == "OE_") found.Should().ContainSingle();
     }
 

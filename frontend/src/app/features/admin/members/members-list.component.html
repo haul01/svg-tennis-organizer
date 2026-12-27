@@ -68,7 +68,9 @@
       <mat-spinner diameter="32" />
       <p>Mitglieder werden geladen…</p>
     </div>
-  } @else if (members().length === 0) {
+  } @else if (loadFailed()) {
+    <app-load-error message="Die Mitglieder konnten nicht geladen werden." (retry)="reload()" />
+  } @else if (visibleMembers().length === 0) {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">group_off</mat-icon>
       <p>Keine Mitglieder gefunden.</p>
@@ -86,7 +88,7 @@
           </tr>
         </thead>
         <tbody>
-          @for (m of members(); track m.id) {
+          @for (m of visibleMembers(); track m.id) {
             <tr>
               <td>
                 <div class="member">

@@ -19,7 +19,7 @@
         <mat-slide-toggle
           color="primary"
           [checked]="m.isActive"
-          (change)="toggleActive($event.checked)"
+          (change)="onActiveSwitch($event)"
         >
           {{ m.isActive ? 'Aktiv' : 'Inaktiv' }}
         </mat-slide-toggle>
@@ -128,6 +128,8 @@
         <p class="meta">Mitglied seit {{ createdAtLabel() }}</p>
       </aside>
     </div>
+  } @else if (loadFailed()) {
+    <app-load-error message="Das Mitglied konnte nicht geladen werden." (retry)="load()" />
   } @else {
     <div class="empty-state">
       <mat-icon fontSet="material-symbols-outlined">error</mat-icon>
