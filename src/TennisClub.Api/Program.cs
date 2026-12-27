@@ -100,11 +100,7 @@ var jwtSettings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<
     ?? throw new InvalidOperationException(
         "Jwt configuration section is missing.");
 
-if (jwtSettings.SigningKey.Length < 32)
-{
-    throw new InvalidOperationException(
-        "Jwt:SigningKey must be at least 32 characters long.");
-}
+jwtSettings.EnsureSigningKeyIsSafe();
 builder.Services.AddSingleton(jwtSettings);
 builder.Services.AddScoped<JwtTokenService>();
 
