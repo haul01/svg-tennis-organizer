@@ -9,6 +9,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
+import { validationFailures } from '../../../core/http/api-error';
 
 @Component({
   selector: 'app-register',
@@ -62,11 +63,11 @@ export class RegisterComponent {
           this.errorMessage.set(
             'Zu viele Registrierungsversuche. Bitte versuche es später erneut.');
         } else if (err.status === 400) {
-          // Validator-level error - show the server's hint if any.
+          // Only complaints about the input itself get here; whether the
+          // address is already registered is never revealed.
           this.errorMessage.set(
-            err.error?.errors
-              ? 'Bitte prüfe deine Angaben.'
-              : (err.error?.error ?? 'Registrierung fehlgeschlagen.'));
+            validationFailures(err).map(f => f.message).join(' ')
+              || (err.error?.error ?? 'Registrierung fehlgeschlagen.'));
         } else {
           this.errorMessage.set(
             'Registrierung gerade nicht möglich. Bitte später erneut versuchen.');
