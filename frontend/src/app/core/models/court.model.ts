@@ -17,4 +17,6 @@ export interface UpdateCourtRequest {
   displayOrder: number;
   isActive: boolean;
   isGuestBookable: boolean;
+  /** Cancels the bookings that are in the way of deactivating the court. */
+  forceCancelConflicts?: boolean;
 }
