@@ -1,12 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -17,6 +11,7 @@ import { Router, RouterLink } from '@angular/router';
 
 import { AuthService } from '../../../core/auth/auth.service';
 import { validationFailures } from '../../../core/http/api-error';
+import { PasswordsMismatchMatcher, passwordsMatch } from '../../../shared/validators/passwords-match';
 
 @Component({
   selector: 'app-set-password',
@@ -50,8 +45,9 @@ export class SetPasswordComponent {
       newPassword: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', [Validators.required]]
     },
-    { validators: passwordsMatchValidator }
+    { validators: passwordsMatch }
   );
+  readonly mismatchMatcher = new PasswordsMismatchMatcher();
 
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -94,10 +90,4 @@ export class SetPasswordComponent {
       }
     });
   }
-}
-
-function passwordsMatchValidator(group: AbstractControl): ValidationErrors | null {
-  const a = group.get('newPassword')?.value;
-  const b = group.get('confirmPassword')?.value;
-  return a && b && a !== b ? { passwordsMismatch: true } : null;
 }
