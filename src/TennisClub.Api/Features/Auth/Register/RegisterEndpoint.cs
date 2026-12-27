@@ -23,8 +23,8 @@ public sealed class RegisterEndpoint : IEndpoint
             // or rejected by identity. Prevents enumeration.
             return Results.Ok(new
             {
-                message = "Falls die Adresse gültig ist, ist eine Mail mit dem "
-                    + "Link zum Passwort-Setzen unterwegs."
+                message = "Falls es für die Adresse noch kein Konto gibt, ist eine Mail "
+                    + "mit dem Link zum Passwort-Setzen unterwegs."
             });
         })
         .RequireRateLimiting("auth-register");

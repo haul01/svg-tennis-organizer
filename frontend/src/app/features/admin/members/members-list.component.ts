@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MembersApi } from '../../../core/api/members.api';
 import {
   MEMBER_ROLES,
+  CreatedMemberDto,
   MemberDetailDto,
   MemberListItemDto,
   MemberRole
@@ -32,6 +33,17 @@ import { ImportCsvDialogComponent } from './import-csv-dialog.component';
 import { ImportCsvSummary } from '../../../core/api/members.api';
 
 type StatusFilter = 'all' | 'active' | 'inactive';
+
+function createdMessage({ email, welcomeMail }: CreatedMemberDto): string {
+  switch (welcomeMail) {
+    case 'Sent':
+      return `Mitglied angelegt. Willkommens-Mail an ${email} verschickt.`;
+    case 'Queued':
+      return `Mitglied angelegt. Die Willkommens-Mail an ${email} ging noch nicht hinaus, wir versuchen es automatisch weiter.`;
+    case 'Rejected':
+      return `Mitglied angelegt, aber die Willkommens-Mail an ${email} wurde nicht angenommen. Bitte prüfe die E-Mail-Adresse und löse danach „Passwort zurücksetzen“ aus.`;
+  }
+}
 
 @Component({
   selector: 'app-members-list',
@@ -118,14 +130,15 @@ export class MembersListComponent {
 
   openCreate(): void {
     const ref = this.dialog.open<
-      CreateMemberDialogComponent, void, MemberListItemDto | null
+      CreateMemberDialogComponent, void, CreatedMemberDto | null
     >(CreateMemberDialogComponent, { width: '480px', autoFocus: false });
     ref.afterClosed().subscribe(created => {
       if (created) {
         this.snackBar.open(
-          `Mitglied angelegt. Willkommens-Mail an ${created.email} verschickt.`,
+          createdMessage(created),
           'OK',
-          { duration: 4000 }
+          // Bad news stays until it is read.
+          { duration: created.welcomeMail === 'Sent' ? 4000 : undefined }
         );
         void this.reload();
       }

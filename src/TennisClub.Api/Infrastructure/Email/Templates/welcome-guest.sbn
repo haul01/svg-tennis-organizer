@@ -20,8 +20,8 @@
 
   <p style="color: #44474d; font-size: 14px;">
     Der Link ist 24 Stunden gültig. Falls du dich nicht selbst
-    registriert hast, ignoriere diese Nachricht — wir haben dir nichts
-    eingerichtet ohne deinen Klick.
+    registriert hast, ignoriere diese Nachricht. Solange kein Passwort
+    gesetzt ist, kann sich niemand mit dem Konto anmelden.
   </p>
 
   <p style="background: #eff4ff; border-left: 3px solid #0a192f;

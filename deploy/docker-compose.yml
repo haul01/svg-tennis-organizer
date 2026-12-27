@@ -60,6 +60,8 @@ services:
       Smtp__Password: ${SMTP_PASSWORD}
       Smtp__FromName: ${SMTP_FROM_NAME}
       Smtp__FromAddress: ${SMTP_FROM_ADDRESS}
+      # Who receives membership applications; empty = SMTP_FROM_ADDRESS.
+      MembershipApplications__NotificationEmail: ${MEMBERSHIP_NOTIFICATION_EMAIL:-}
     volumes:
       # DataProtection keys live here so password-reset tokens survive
       # container restarts. Without this every restart invalidates all

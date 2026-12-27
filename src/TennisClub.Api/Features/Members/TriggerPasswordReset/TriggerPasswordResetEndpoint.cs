@@ -12,7 +12,7 @@ public sealed class TriggerPasswordResetEndpoint : IEndpoint
             CancellationToken ct) =>
         {
             var result = await handler.HandleAsync(id, ct);
-            return result.ToHttpResult();
+            return result.ToHttpResult(onSuccess: mail => Results.Ok(new { mail }));
         })
         .RequireAuthorization("Admin");
 }

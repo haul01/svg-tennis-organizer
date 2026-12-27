@@ -24,6 +24,13 @@ export interface MemberDetailDto {
   createdAt: string;
 }
 
+/** Queued: not out yet, the API keeps trying. Rejected: it gave up. */
+export type EmailOutcome = 'Sent' | 'Queued' | 'Rejected';
+
+export interface CreatedMemberDto extends MemberDetailDto {
+  welcomeMail: EmailOutcome;
+}
+
 export interface CreateMemberRequest {
   firstName: string;
   lastName: string;

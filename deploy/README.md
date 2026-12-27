@@ -79,10 +79,16 @@ SMTP_USERNAME=<brevo-smtp-login>
 SMTP_PASSWORD=<brevo-master-key>
 SMTP_FROM_NAME=TennisClub
 SMTP_FROM_ADDRESS=reservierung@tennisverein.at
+MEMBERSHIP_NOTIFICATION_EMAIL=vorstand@tennisverein.at
 ```
 
 Die `FROM_ADDRESS` muss zur in Brevo verifizierten Domain gehören —
 sonst lehnt der Relay die Mail ab (`550 5.7.1`).
+
+`MEMBERSHIP_NOTIFICATION_EMAIL` ist das Postfach, an das die
+Beitrittserklärungen gehen. Sie werden nirgends sonst gespeichert, also muss
+es jemand lesen. Bleibt der Wert leer, gehen sie an `SMTP_FROM_ADDRESS`;
+Brevo stellt dafür kein Postfach bereit.
 
 ### 3. Stack neu starten
 

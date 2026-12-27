@@ -167,7 +167,22 @@ await _queue.EnqueueAsync(new EmailMessage(
     htmlBody), ct);
 ```
 
-**Einschränkung:** Bei Container-Neustart gehen ungesendete Mails aus dem In-Memory-Channel verloren. Für kritische Mails (Passwort-Reset) lieber synchron versenden. Für Buchungsbestätigungen akzeptabel.
+**Einschränkung:** Bei Container-Neustart gehen ungesendete Mails aus dem In-Memory-Channel verloren, auch solche, die auf einen neuen Versuch warten. Für Buchungsbestätigungen akzeptabel.
+
+### Wenn der Versand scheitert
+
+Der Code oben ist die Grundidee. Tatsächlich entscheidet `EmailDelivery`, was nach einem Fehler passiert:
+
+- **Zeitlimit:** Eine Mail darf höchstens `Smtp:TimeoutSeconds` (20 s) dauern. Sonst hält ein hängender Server alle folgenden Mails auf.
+- **Vorübergehende Fehler** (Tageslimit, Verbindungsabbruch, Antwort 4xx): neuer Versuch nach 1 min, 10 min, 1 h, 4 h und 12 h. Das bleibt unter den 24 h, die ein Passwort-Link gültig ist.
+- **Endgültige Fehler** (Antwort 5xx, ungültige Adresse): kein neuer Versuch, Fehler im Log.
+
+Zwei Fälle laufen nicht über die Queue, weil jemand auf das Ergebnis wartet:
+
+- **Beitrittserklärung an den Verein:** Sie wird nicht gespeichert, die Mail ist das einzige Exemplar. Der Handler sendet sie direkt und dankt erst, wenn der Mailserver sie angenommen hat. Sonst kommt `503` mit der Bitte, es noch einmal zu versuchen.
+- **Mitglied anlegen und Passwort-Reset durch Admins:** Die Antwort enthält `Sent`, `Queued` oder (nur beim Anlegen) `Rejected`, damit die Oberfläche nichts Falsches meldet. Der CSV-Import nutzt weiter die Queue.
+
+Passwort-vergessen und Registrierung bleiben in der Queue: Eine längere Antwortzeit würde verraten, dass es die Adresse gibt.
 
 ## Templates mit Scriban
 

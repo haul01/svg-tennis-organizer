@@ -75,3 +75,8 @@ h3 { @include tc-headline-md; }
     margin-bottom: 72px !important;
   }
 }
+
+// In a flex row the icon would otherwise give way to a long message.
+.error-banner mat-icon {
+  flex-shrink: 0;
+}

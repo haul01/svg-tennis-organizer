@@ -159,8 +159,14 @@ export class MemberEditComponent {
     if (!confirmed) return;
 
     try {
-      await firstValueFrom(this.api.triggerPasswordReset(current.id));
-      this.snackBar.open('Reset-Mail verschickt.', 'OK', { duration: 3000 });
+      const { mail } = await firstValueFrom(this.api.triggerPasswordReset(current.id));
+      this.snackBar.open(
+        mail === 'Sent'
+          ? 'Reset-Mail verschickt.'
+          : 'Der Mailversand klappt gerade nicht. Wir versuchen es automatisch weiter.',
+        'OK',
+        { duration: mail === 'Sent' ? 3000 : 8000 }
+      );
     } catch (err) {
       const msg = (err instanceof HttpErrorResponse)
         ? (err.error as ApiError | undefined)?.error ?? 'Reset fehlgeschlagen.'

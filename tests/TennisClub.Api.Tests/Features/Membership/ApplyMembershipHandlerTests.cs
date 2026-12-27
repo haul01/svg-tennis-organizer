@@ -4,21 +4,25 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using TennisClub.Api.Features.Membership.Apply;
 using TennisClub.Api.Infrastructure.Email;
+using TennisClub.Api.Tests.TestInfrastructure;
 
 namespace TennisClub.Api.Tests.Features.Membership;
 
 public class ApplyMembershipHandlerTests
 {
-    private static (ApplyMembershipHandler Handler, EmailQueue Queue) Build(
+    private readonly CollectingEmailSender _sender = new();
+
+    private (ApplyMembershipHandler Handler, EmailQueue Queue) Build(
         string adminEmail = "admin@club.test",
         string smtpFrom = "noreply@club.test",
         string now = "2026-05-20T10:00:00Z")
     {
-        var queue = new EmailQueue();
-        var renderer = new EmailTemplateRenderer();
         var time = new FakeTimeProvider(DateTimeOffset.Parse(now));
+        var queue = new EmailQueue(time);
+        var renderer = new EmailTemplateRenderer();
 
         var handler = new ApplyMembershipHandler(
+            _sender,
             queue,
             renderer,
             Options.Create(new MembershipApplicationSettings { NotificationEmail = adminEmail }),
@@ -26,6 +30,18 @@ public class ApplyMembershipHandlerTests
             time,
             NullLogger<ApplyMembershipHandler>.Instance);
         return (handler, queue);
+    }
+
+    /// <summary>What went to the club, followed by what is queued for the applicant.</summary>
+    private async Task<List<EmailMessage>> CollectAsync(EmailQueue queue)
+    {
+        var mails = _sender.Sent.ToList();
+        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
+        {
+            mails.Add(msg);
+            break;
+        }
+        return mails;
     }
 
     private static ApplyMembershipRequest SampleRequest() =>
@@ -49,11 +65,7 @@ public class ApplyMembershipHandlerTests
         var (handler, queue) = Build(now: now);
         await handler.HandleAsync(SampleRequest(), CancellationToken.None);
 
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            msg.HtmlBody.Should().Contain($"Eingegangen am {expected}.");
-            break;
-        }
+        _sender.Sent.Single().HtmlBody.Should().Contain($"Eingegangen am {expected}.");
     }
 
     [Fact]
@@ -62,12 +74,7 @@ public class ApplyMembershipHandlerTests
         var (handler, queue) = Build();
         await handler.HandleAsync(SampleRequest(), CancellationToken.None);
 
-        var collected = new List<EmailMessage>();
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            collected.Add(msg);
-            if (collected.Count == 2) break;
-        }
+        var collected = await CollectAsync(queue);
 
         collected.Should().HaveCount(2);
         collected.Should().Contain(m => m.To == "admin@club.test"
@@ -82,12 +89,7 @@ public class ApplyMembershipHandlerTests
         var (handler, queue) = Build(adminEmail: "", smtpFrom: "fallback@club.test");
         await handler.HandleAsync(SampleRequest(), CancellationToken.None);
 
-        var collected = new List<EmailMessage>();
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            collected.Add(msg);
-            if (collected.Count == 2) break;
-        }
+        var collected = await CollectAsync(queue);
 
         collected.Should().Contain(m => m.To == "fallback@club.test");
     }
@@ -99,12 +101,7 @@ public class ApplyMembershipHandlerTests
         var req = SampleRequest() with { FeeTier = MembershipFeeTiers.CoupleE190 };
         await handler.HandleAsync(req, CancellationToken.None);
 
-        var collected = new List<EmailMessage>();
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            collected.Add(msg);
-            if (collected.Count == 2) break;
-        }
+        var collected = await CollectAsync(queue);
 
         var admin = collected.Single(m => m.To == "admin@club.test");
         admin.HtmlBody.Should().Contain("Kombi Ehepaare");
@@ -126,12 +123,7 @@ public class ApplyMembershipHandlerTests
         };
         await handler.HandleAsync(malicious, CancellationToken.None);
 
-        var collected = new List<EmailMessage>();
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            collected.Add(msg);
-            if (collected.Count == 2) break;
-        }
+        var collected = await CollectAsync(queue);
 
         var admin = collected.Single(m => m.To == "admin@club.test");
 
@@ -152,12 +144,7 @@ public class ApplyMembershipHandlerTests
         var noComment = SampleRequest() with { Comment = null };
         await handler.HandleAsync(noComment, CancellationToken.None);
 
-        var collected = new List<EmailMessage>();
-        await foreach (var msg in queue.ReadAllAsync(CancellationToken.None))
-        {
-            collected.Add(msg);
-            if (collected.Count == 2) break;
-        }
+        var collected = await CollectAsync(queue);
 
         var admin = collected.Single(m => m.To == "admin@club.test");
         admin.HtmlBody.Should().NotContain("Anmerkung der/des Antragstellenden");

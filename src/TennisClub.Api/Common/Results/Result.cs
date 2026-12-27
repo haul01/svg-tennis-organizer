@@ -6,7 +6,8 @@ public enum ResultStatus
     Unauthorized,
     Invalid,
     NotFound,
-    Conflict
+    Conflict,
+    Unavailable
 }
 
 public record ValidationFailure(string Code, string Message);
@@ -37,6 +38,10 @@ public class Result
 
     public static Result Conflict(string message) =>
         new() { Status = ResultStatus.Conflict, Error = message };
+
+    /// <summary>Nothing wrong with the request; it may work a little later.</summary>
+    public static Result Unavailable(string message) =>
+        new() { Status = ResultStatus.Unavailable, Error = message };
 }
 
 /// <summary>

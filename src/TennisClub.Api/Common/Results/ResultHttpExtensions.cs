@@ -27,6 +27,9 @@ public static class ResultHttpExtensions
             ResultStatus.Conflict =>
                 Http.Results.Conflict(new { error = result.Error }),
 
+            ResultStatus.Unavailable =>
+                Http.Results.Json(new { error = result.Error }, statusCode: StatusCodes.Status503ServiceUnavailable),
+
             _ => Http.Results.StatusCode(StatusCodes.Status500InternalServerError)
         };
     }
@@ -42,6 +45,8 @@ public static class ResultHttpExtensions
             ResultStatus.Invalid =>
                 Http.Results.BadRequest(new { error = result.Error, failures = result.Failures }),
             ResultStatus.Conflict => Http.Results.Conflict(new { error = result.Error }),
+            ResultStatus.Unavailable =>
+                Http.Results.Json(new { error = result.Error }, statusCode: StatusCodes.Status503ServiceUnavailable),
             _ => Http.Results.StatusCode(StatusCodes.Status500InternalServerError)
         };
     }

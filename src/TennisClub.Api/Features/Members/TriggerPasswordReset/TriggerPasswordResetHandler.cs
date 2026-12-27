@@ -11,11 +11,11 @@ namespace TennisClub.Api.Features.Members.TriggerPasswordReset;
 
 public sealed class TriggerPasswordResetHandler(
     UserManager<Member> users,
-    EmailQueue email,
+    EmailDelivery delivery,
     EmailTemplateRenderer templates,
     IOptions<FrontendSettings> frontend)
 {
-    public async Task<Result> HandleAsync(Guid id, CancellationToken ct)
+    public async Task<Result<EmailOutcome>> HandleAsync(Guid id, CancellationToken ct)
     {
         var user = await users.FindByIdAsync(id.ToString());
         if (user is null) return Result.NotFound("Mitglied nicht gefunden.");
@@ -27,22 +27,22 @@ public sealed class TriggerPasswordResetHandler(
         var url = $"{frontend.Value.BaseUrl.TrimEnd('/')}" +
                   $"/set-password?email={encodedEmail}&token={encodedToken}";
 
-        try
+        var rendered = await templates.RenderEmailAsync("password-reset", new
         {
-            var rendered = await templates.RenderEmailAsync("password-reset", new
-            {
-                FirstName = user.FirstName,
-                ResetUrl = url,
-                TriggeredByAdmin = true
-            }, ct);
+            FirstName = user.FirstName,
+            ResetUrl = url,
+            TriggeredByAdmin = true
+        }, ct);
 
-            await email.EnqueueAsync(
-                new EmailMessage(user.Email!, "Passwort zurücksetzen",
-                    rendered.Html, rendered.Plain),
-                ct);
-        }
-        catch { /* dispatcher logs the failure */ }
+        // The mail is all this action does, so the admin gets to know when it
+        // did not go out.
+        var outcome = await delivery.DeliverAsync(
+            new EmailMessage(user.Email!, "Passwort zurücksetzen",
+                rendered.Html, rendered.Plain),
+            CancellationToken.None);
 
-        return Result.Success();
+        return outcome == EmailOutcome.Rejected
+            ? Result.Invalid($"Die Mail an {user.Email} wurde nicht angenommen. Bitte prüfe die E-Mail-Adresse.")
+            : Result.Success(outcome);
     }
 }

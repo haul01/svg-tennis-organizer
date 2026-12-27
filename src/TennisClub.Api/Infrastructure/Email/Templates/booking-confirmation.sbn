@@ -37,7 +37,8 @@
   {{ end }}
 
   <p style="color: #44474d; font-size: 14px;">
-    Stornierung möglich unter „Meine Buchungen" in der App.
+    {{ if can_cancel }}Stornieren kannst du bis {{ cancel_until_label }} unter „Meine Buchungen“ in der App.
+    {{ else }}Diese Buchung kann nicht mehr storniert werden, weil die Stornofrist bereits vorbei ist.{{ end }}
   </p>
 
   <p style="margin-top: 32px;">Sportliche Grüße<br>Dein SVG Tennis</p>

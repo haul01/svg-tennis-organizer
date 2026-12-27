@@ -80,6 +80,7 @@ public sealed class AuthTestHost : IAsyncDisposable
         services.AddScoped<ResetPasswordHandler>();
         services.AddSingleton<IEmailSender>(Emails);
         services.AddSingleton<EmailQueue>();
+        services.AddScoped<EmailDelivery>();
         services.AddSingleton<EmailTemplateRenderer>();
         services.Configure<FrontendSettings>(o => o.BaseUrl = "http://localhost:4200");
 

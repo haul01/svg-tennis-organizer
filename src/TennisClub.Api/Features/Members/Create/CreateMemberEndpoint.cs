@@ -18,7 +18,7 @@ public sealed class CreateMemberEndpoint : IEndpoint
             if (!validation.IsValid)
                 return Results.ValidationProblem(validation.ToDictionary());
 
-            var result = await handler.HandleAsync(req, ct);
+            var result = await handler.HandleAsync(req, waitForMail: true, ct);
             return result.ToHttpResult(
                 onSuccess: m => Http.Results.Created($"/api/members/{m.Id}", m));
         })
