@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,8 +55,9 @@ public class CreateReservationEndpointTests(PostgresFixture sql) : IAsyncLifetim
     {
         // Two distinct members both try to book the same court+slot at the same
         // time. The filtered unique index on (CourtId, StartsAt) WHERE Status=0
-        // must allow only one row through; the other request has to come back
-        // as 409 Conflict via the DbUpdateException catch in the handler.
+        // must allow only one row through. The other request gets 409 when both
+        // passed the rules together, or the OVERLAP rule failure when the first
+        // booking was already saved by then; the test cannot decide which.
         var alice = await _env.CreateMemberAsync("alice@club.test");
         var bob = await _env.CreateMemberAsync("bob@club.test");
 
@@ -73,8 +75,15 @@ public class CreateReservationEndpointTests(PostgresFixture sql) : IAsyncLifetim
         var taskB = Task.Run(() => clientB.PostAsJsonAsync("/api/reservations", request));
         var responses = await Task.WhenAll(taskA, taskB);
 
-        var statusCodes = responses.Select(r => r.StatusCode).OrderBy(c => c).ToArray();
-        statusCodes.Should().Equal(HttpStatusCode.Created, HttpStatusCode.Conflict);
+        var loser = responses.Should()
+            .ContainSingle(r => r.StatusCode != HttpStatusCode.Created).Subject;
+        if (loser.StatusCode != HttpStatusCode.Conflict)
+        {
+            loser.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            using var body = JsonDocument.Parse(await loser.Content.ReadAsStringAsync());
+            body.RootElement.GetProperty("failures").EnumerateArray()
+                .Select(f => f.GetProperty("code").GetString()).Should().Equal("OVERLAP");
+        }
 
         using var scope = _env.Factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
