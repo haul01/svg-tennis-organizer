@@ -78,10 +78,10 @@
       <table>
         <thead>
           <tr>
-            <th scope="col">Name</th>
-            <th scope="col">E-Mail</th>
+            <th scope="col">Mitglied</th>
             <th scope="col">Rolle</th>
             <th scope="col">Status</th>
+            <th scope="col">Zuletzt aktiv</th>
             <th scope="col" class="actions-col">Aktionen</th>
           </tr>
         </thead>
@@ -91,12 +91,14 @@
               <td>
                 <div class="member">
                   <span class="avatar" aria-hidden="true">{{ initials(m) }}</span>
-                  <a [routerLink]="['/admin/members', m.id]" class="member__name">
-                    {{ m.firstName }} {{ m.lastName }}
-                  </a>
+                  <div class="member__text">
+                    <a [routerLink]="['/admin/members', m.id]" class="member__name">
+                      {{ m.firstName }} {{ m.lastName }}
+                    </a>
+                    <span class="member__email">{{ m.email }}</span>
+                  </div>
                 </div>
               </td>
-              <td>{{ m.email }}</td>
               <td>
                 <span
                   class="role-pill"
@@ -115,6 +117,14 @@
                   <span class="dot" aria-hidden="true"></span>
                   {{ m.isActive ? 'Aktiv' : 'Inaktiv' }}
                 </span>
+              </td>
+              <td class="last-active">
+                @if (lastActive(m); as at) {
+                  <span class="last-active__day" [attr.title]="at.full">{{ at.day }}</span>
+                  <span class="last-active__time">{{ at.time }} Uhr</span>
+                } @else {
+                  <span class="last-active__never">Noch nie</span>
+                }
               </td>
               <td class="actions-col">
                 @if (m.role === 'Guest') {

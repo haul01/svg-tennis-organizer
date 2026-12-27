@@ -1,9 +1,15 @@
-import { formatDayDate, relativeDayPhrase } from './date-format';
+import { formatDayDate, formatDayDateTime, relativeDayPhrase } from './date-format';
 
 describe('date-format', () => {
   describe('formatDayDate', () => {
     it('uses the de-AT short weekday style', () => {
       expect(formatDayDate(new Date(2027, 3, 1))).toBe('Do, 01.04.2027');
+    });
+  });
+
+  describe('formatDayDateTime', () => {
+    it('matches the documented format "Mo, 15.04.2026 18:00"', () => {
+      expect(formatDayDateTime(new Date(2026, 3, 15, 18, 0))).toBe('Mi, 15.04.2026 18:00');
     });
   });
 

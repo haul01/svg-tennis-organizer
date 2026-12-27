@@ -33,6 +33,11 @@ public sealed class RefreshHandler(
         // Revoke the old token immediately (prevents replay).
         token.RevokedAt = now;
 
+        // A refresh means the member is using the app right now; this keeps
+        // "zuletzt aktiv" current even though rotating refresh tokens let
+        // regular users go weeks without typing their password.
+        user.LastActiveAt = now;
+
         var roles = await users.GetRolesAsync(user);
         var newAccess = jwt.CreateAccessToken(user, roles);
         var newRefresh = jwt.CreateRefreshToken();

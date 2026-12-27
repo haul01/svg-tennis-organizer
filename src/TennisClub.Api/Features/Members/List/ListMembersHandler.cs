@@ -58,6 +58,7 @@ public sealed class ListMembersHandler(AppDbContext db)
             x.Member.LastName,
             x.RoleName ?? "Member",
             x.Member.IsActive,
-            x.Member.CreatedAt))];
+            x.Member.CreatedAt,
+            x.Member.LastActiveAt))];
     }
 }

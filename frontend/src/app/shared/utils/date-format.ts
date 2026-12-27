@@ -6,6 +6,11 @@ export function formatDayDate(date: Date): string {
   return format(date, 'EEEEEE, dd.MM.yyyy', { locale: de });
 }
 
+/** Day and time in the app's de-AT style, e.g. "Mo, 15.04.2026 18:00". */
+export function formatDayDateTime(date: Date): string {
+  return format(date, 'EEEEEE, dd.MM.yyyy HH:mm', { locale: de });
+}
+
 /**
  * Sentence opener for a day: "Heute", "Morgen" or "Am Mo, 15.04.2026" -
  * the same wording as the week grid's day tabs.

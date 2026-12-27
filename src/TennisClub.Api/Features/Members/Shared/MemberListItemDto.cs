@@ -7,4 +7,5 @@ public sealed record MemberListItemDto(
     string LastName,
     string Role,
     bool IsActive,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? LastActiveAt);

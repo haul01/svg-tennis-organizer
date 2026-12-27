@@ -117,7 +117,22 @@
   background: var(--tc-surface-container-lowest);
   border: 1px solid var(--tc-outline-variant);
   border-radius: var(--tc-radius-xl);
-  overflow: hidden;
+  // Scroll instead of clipping so the action buttons stay reachable.
+  overflow-x: auto;
+}
+
+.last-active {
+  white-space: nowrap;
+
+  &__day,
+  &__time { display: block; }
+
+  &__time {
+    @include tc-label-sm;
+    color: var(--tc-on-surface-variant);
+  }
+
+  &__never { color: var(--tc-on-surface-variant); }
 }
 
 table {
@@ -150,12 +165,25 @@ tbody td {
   align-items: center;
   gap: var(--tc-space-sm);
 
+  &__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
   &__name {
     color: var(--tc-on-surface);
     font-weight: 500;
     text-decoration: none;
 
     &:hover { color: var(--tc-deep-navy); text-decoration: underline; }
+  }
+
+  &__email {
+    @include tc-label-sm;
+    color: var(--tc-on-surface-variant);
+    // Break only at "@" or "." style boundaries when an address is very long.
+    overflow-wrap: break-word;
   }
 }
 
