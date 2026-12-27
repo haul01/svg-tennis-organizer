@@ -28,14 +28,14 @@ public sealed class CreateOnceHandler(
         var intervals = courts
             .Select(c => new BlockConflictChecker.BlockInterval(c.Id, req.StartsAt, req.EndsAt))
             .ToList();
-        var overlaps = await conflicts.FindConflictsAsync(intervals, ct);
+        var now = time.GetUtcNow();
+        var overlaps = await conflicts.FindConflictsAsync(intervals, now, ct);
 
         if (overlaps.Count > 0 && !req.ForceCancelConflicts)
         {
             return Result.Conflict(ConflictMessage(overlaps.Count));
         }
 
-        var now = time.GetUtcNow();
         if (overlaps.Count > 0) BlockConflictChecker.CancelAll(overlaps, now);
 
         var reason = req.Reason.Trim();

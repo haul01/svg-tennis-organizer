@@ -77,6 +77,25 @@ public class PasswordSessionTests(PostgresFixture sql) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task ResetPassword_LiftsTheLockout_SoTheNewPasswordWorksAtOnce()
+    {
+        using (var scope = _env.Factory.Services.CreateScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<Member>>();
+            var user = (await users.FindByEmailAsync(Email))!;
+            for (var i = 0; i < 5; i++) await users.AccessFailedAsync(user);
+            (await users.IsLockedOutAsync(user)).Should().BeTrue();
+        }
+        await FluentActions.Awaiting(() => LoginAsync(OldPassword))
+            .Should().ThrowAsync<HttpRequestException>("the account is locked");
+
+        var response = await ResetPasswordAsync(Email, await CreateResetTokenAsync());
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await LoginAsync(NewPassword)).AccessToken.Should().NotBeEmpty();
+    }
+
+    [Fact]
     public async Task ResetPassword_BadLink_KeepsSessionsAndDoesNotRevealTheAccount()
     {
         var session = await LoginAsync(OldPassword);

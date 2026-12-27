@@ -8,6 +8,7 @@ End-to-end Authentifizierung und Autorisierung. Backend (ASP.NET Identity + JWT)
 2. **Access Token in `localStorage`** — pragmatisch; httpOnly-Cookies wären sicherer gegen XSS, erfordern aber SameSite=None + CSRF-Tokens wegen getrennter Subdomains
 3. **Kein Self-Service-Registration** — Admin legt Mitglieder an, diese erhalten Welcome-Mail mit Passwort-Setzen-Link
 4. **Rollen via ASP.NET Identity** — `Member`, `Trainer`, `Admin`
+5. **Rechte entscheidet die DB, nicht das Token** — bei jedem Request werden `IsActive` und Rollen nachgelesen (`Infrastructure/Auth/CurrentMemberCheck.cs`), damit Deaktivierung und Rollenentzug sofort wirken
 
 ## Flow-Übersicht
 

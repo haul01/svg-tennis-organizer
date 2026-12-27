@@ -9,6 +9,7 @@ import { firstValueFrom } from 'rxjs';
 import { CourtsApi } from '../../../core/api/courts.api';
 import { CourtDto } from '../../../core/models/court.model';
 import { CourtDialogComponent, CourtDialogData } from './court-dialog.component';
+import { updateCourt } from './update-court';
 
 @Component({
   selector: 'app-courts-admin',
@@ -65,12 +66,13 @@ export class CourtsAdminComponent {
   async toggleActive(c: CourtDto): Promise<void> {
     this.toggling.set(c.id);
     try {
-      await firstValueFrom(this.api.update(c.id, {
+      const saved = await updateCourt(this.api, this.dialog, c.id, {
         name: c.name,
         displayOrder: c.displayOrder,
         isActive: !c.isActive,
         isGuestBookable: c.isGuestBookable
-      }));
+      });
+      if (!saved) return;
       this.snackBar.open(
         !c.isActive ? 'Platz aktiviert.' : 'Platz deaktiviert.',
         'OK',

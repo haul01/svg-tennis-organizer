@@ -32,7 +32,8 @@ public sealed class CreateSeriesHandler(
             return Result.Invalid("Der gewählte Zeitraum enthält keinen passenden Wochentag.");
         }
 
-        var overlaps = await conflicts.FindConflictsAsync(intervals, ct);
+        var now = time.GetUtcNow();
+        var overlaps = await conflicts.FindConflictsAsync(intervals, now, ct);
 
         if (overlaps.Count > 0 && !req.ForceCancelConflicts)
         {
@@ -42,7 +43,6 @@ public sealed class CreateSeriesHandler(
                     : $"{overlaps.Count} Buchungen überschneiden sich mit der Serie.");
         }
 
-        var now = time.GetUtcNow();
         if (overlaps.Count > 0) BlockConflictChecker.CancelAll(overlaps, now);
 
         var reason = req.Reason.Trim();

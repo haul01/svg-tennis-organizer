@@ -4,10 +4,13 @@
   @if (!summary()) {
     <p class="hint">
       <mat-icon fontSet="material-symbols-outlined">info</mat-icon>
-      Erwartetes Format: erste Zeile als Kopf, danach pro Zeile
-      <code>Vorname;Nachname;E-Mail</code>. Bestehende E-Mail-Adressen
-      werden übersprungen. Neue Mitglieder bekommen die Rolle
-      <strong>Member</strong> und automatisch die Willkommens-Mail.
+      <span>
+        Erwartetes Format: pro Zeile
+        <code>Vorname;Nachname;E-Mail</code>. Eine Kopfzeile mit den
+        Spaltennamen ist möglich. Bestehende E-Mail-Adressen
+        werden übersprungen. Neue Mitglieder bekommen die Rolle
+        <strong>Member</strong> und automatisch die Willkommens-Mail.
+      </span>
     </p>
 
     <label class="file-picker">

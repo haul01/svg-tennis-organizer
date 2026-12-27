@@ -85,6 +85,7 @@ builder.Services.AddIdentityCore<Member>(opts =>
         opts.Password.RequireNonAlphanumeric = false;
         opts.Password.RequiredUniqueChars = 1;
         opts.User.RequireUniqueEmail = true;
+        opts.User.AllowedUserNameCharacters = EmailRules.AllowedCharacters;
         opts.SignIn.RequireConfirmedEmail = false;
         opts.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
         opts.Lockout.MaxFailedAccessAttempts = 5;
@@ -128,6 +129,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             NameClaimType = "email",
             RoleClaimType = "role"
         };
+
+        opts.Events = new JwtBearerEvents { OnTokenValidated = CurrentMemberCheck.RunAsync };
     });
 
 builder.Services.AddAuthorization(opts =>

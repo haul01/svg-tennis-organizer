@@ -12,6 +12,7 @@ import { CreateMemberDialogComponent } from './features/admin/members/create-mem
 import { MemberEditComponent } from './features/admin/members/member-edit.component';
 import { SeasonDialogComponent } from './features/admin/season/season-dialog.component';
 import { BookingRulesComponent } from './features/admin/settings/booking-rules.component';
+import { RegisterComponent } from './features/auth/register/register.component';
 import { MembershipApplyComponent } from './features/membership/apply.component';
 import { ChangePasswordDialogComponent } from './features/profile/change-password-dialog.component';
 import { ProfileComponent } from './features/profile/profile.component';
@@ -26,7 +27,7 @@ describe('forms show why the server rejected the input', () => {
   };
 
   interface Form {
-    submit?: () => Promise<void>;
+    submit?: () => Promise<void> | void;
     save?: () => Promise<void>;
   }
 
@@ -118,6 +119,12 @@ describe('forms show why the server rejected the input', () => {
   it('season', async () => {
     expect(await rejectedText(SeasonDialogComponent, c => c.form.patchValue(
       { name: '  ', startDate: new Date(2027, 3, 1), endDate: new Date(2027, 9, 31) })))
+      .toContain(REASON);
+  });
+
+  it('registration', async () => {
+    expect(await rejectedText(RegisterComponent,
+      c => c.form.setValue({ email: 'a@b.at', firstName: 'A', lastName: 'B' })))
       .toContain(REASON);
   });
 

@@ -77,7 +77,11 @@ public sealed class ApiTestEnvironment : IAsyncDisposable
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
 
-        foreach (var r in new[] { SeedData.AdminRole, SeedData.TrainerRole, SeedData.MemberRole })
+        foreach (var r in new[]
+        {
+            SeedData.AdminRole, SeedData.TrainerRole,
+            SeedData.MemberRole, SeedData.GuestRole
+        })
         {
             if (!await roleManager.RoleExistsAsync(r))
                 await roleManager.CreateAsync(new IdentityRole<Guid>(r));
@@ -155,6 +159,19 @@ public sealed class ApiTestEnvironment : IAsyncDisposable
         using var scope = Factory.Services.CreateScope();
         var jwt = scope.ServiceProvider.GetRequiredService<JwtTokenService>();
         return jwt.CreateAccessToken(member, roles ?? [SeedData.MemberRole]);
+    }
+
+    public async Task<HttpClient> CreateAdminClientAsync(string email = "admin@club.test")
+    {
+        var admin = await CreateMemberAsync(email, roles: [SeedData.AdminRole]);
+        return CreateAuthenticatedClient(IssueJwt(admin, [SeedData.AdminRole]));
+    }
+
+    /// <summary>Runs <paramref name="query"/> against a context of its own.</summary>
+    public async Task<T> QueryAsync<T>(Func<AppDbContext, Task<T>> query)
+    {
+        using var scope = Factory.Services.CreateScope();
+        return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
     public HttpClient CreateAuthenticatedClient(string accessToken)

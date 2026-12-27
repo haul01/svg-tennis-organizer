@@ -10,10 +10,10 @@ using TennisClub.Api.Infrastructure.Persistence.Seed;
 namespace TennisClub.Api.Features.Members.ChangeRole;
 
 /// <summary>
-/// Sets the target member to exactly the requested role. Refresh tokens
-/// are revoked on success so the user's next /api/auth/refresh call (or
-/// re-login) mints a JWT carrying the new role - otherwise the user
-/// would keep the old role for up to AccessTokenMinutes.
+/// Sets the target member to exactly the requested role. The API applies it
+/// to the next request (see CurrentMemberCheck). The app reads the role from
+/// its token though, so the refresh tokens are revoked as well: the next
+/// login then shows the menus that match the new role.
 /// </summary>
 public sealed class ChangeRoleHandler(
     UserManager<Member> users,
@@ -64,8 +64,6 @@ public sealed class ChangeRoleHandler(
         var add = await users.AddToRoleAsync(user, req.Role);
         if (!add.Succeeded) return ToInvalid(add);
 
-        // Revoke refresh tokens so the new role takes effect on the
-        // very next request, not 15 minutes later when the JWT expires.
         await MemberSessions.RevokeAllAsync(db, user.Id, time.GetUtcNow(), ct);
 
         return Result.Success(Project(user, [req.Role]));
