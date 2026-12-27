@@ -27,12 +27,27 @@ public sealed class SmtpEmailSender(
         if (message.PlainTextBody is not null) body.TextBody = message.PlainTextBody;
         mime.Body = body.ToMessageBody();
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(_settings.TimeoutSeconds));
+
         using var client = new SmtpClient();
-        await client.ConnectAsync(_settings.Host, _settings.Port, SecureSocketOptions.StartTls, ct);
-        await client.AuthenticateAsync(_settings.Username, _settings.Password, ct);
-        await client.SendAsync(mime, ct);
-        await client.DisconnectAsync(true, ct);
+        try
+        {
+            await client.ConnectAsync(_settings.Host, _settings.Port, SecureSocketOptions.StartTls, limit.Token);
+            await client.AuthenticateAsync(_settings.Username, _settings.Password, limit.Token);
+            await client.SendAsync(mime, limit.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException(
+                $"The SMTP server did not finish within {_settings.TimeoutSeconds} seconds.");
+        }
 
         log.LogInformation("Email sent to {To} with subject {Subject}", message.To, message.Subject);
+
+        // The mail is out. A failing goodbye must not count as a failed mail,
+        // otherwise the retry would deliver it twice.
+        try { await client.DisconnectAsync(true, limit.Token); }
+        catch (Exception ex) { log.LogDebug(ex, "SMTP disconnect failed after sending"); }
     }
 }

@@ -263,12 +263,13 @@ builder.Services.AddValidatorsFromAssemblyContaining<Program>();
 // Email pipeline.
 // - Templates rendered via Scriban once per process (singleton).
 // - Outbound mail flows through an in-memory queue + BackgroundService
-//   so request handlers don't block on SMTP.
+//   so request handlers don't block on SMTP. Failed mails are retried.
 // - When Smtp:Host is configured, the production sender wins; otherwise
 //   the dev logger writes the rendered HTML to the console so the
 //   set-password / reset / confirmation links remain reachable.
 builder.Services.AddSingleton<EmailTemplateRenderer>();
 builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddScoped<EmailDelivery>();
 builder.Services.AddHostedService<EmailDispatcher>();
 builder.Services.Configure<SmtpSettings>(builder.Configuration.GetSection(SmtpSettings.SectionName));
 

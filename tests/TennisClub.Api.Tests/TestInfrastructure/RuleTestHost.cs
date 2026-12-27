@@ -18,7 +18,7 @@ public sealed class RuleTestHost : IAsyncDisposable
     public AppDbContext Db { get; }
     public FakeTimeProvider Time { get; }
     /// <summary>Real queue, no dispatcher — messages just pile up.</summary>
-    public EmailQueue Email { get; } = new();
+    public EmailQueue Email { get; } = new(TimeProvider.System);
     /// <summary>Real renderer; throws on missing templates which the
     /// handler-side try/catch swallows. Sufficient for unit tests.</summary>
     public EmailTemplateRenderer Templates { get; } = new();
