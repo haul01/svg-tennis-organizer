@@ -104,6 +104,45 @@ public class CourtClosureTests(PostgresFixture sql) : IAsyncLifetime
             .And.OnlyContain(b => b.SeriesId != null && b.SeriesDates == 3);
     }
 
+    [Fact]
+    public async Task List_SortsByDayThenCourtThenTime()
+    {
+        var day = ClubTimeZone.LocalDate(DateTimeOffset.UtcNow).AddDays(2);
+        await _env.QueryAsync(async db =>
+        {
+            void Add(int court, int days, string time) => db.CourtBlocks.Add(new CourtBlock
+            {
+                Id = Guid.NewGuid(),
+                CourtId = _env.CourtIds[court],
+                StartsAt = At(day.AddDays(days), time),
+                EndsAt = At(day.AddDays(days), time).AddHours(1),
+                Reason = "Training",
+                CreatedAt = DateTimeOffset.UtcNow,
+                CreatedByMemberId = _member.Id
+            });
+            Add(court: 1, days: 1, "08:00");
+            Add(court: 1, days: 0, "08:00");
+            Add(court: 0, days: 0, "18:00");
+            Add(court: 0, days: 0, "10:00");
+            // In UTC this one still belongs to the day before.
+            Add(court: 0, days: 1, "00:30");
+            return await db.SaveChangesAsync();
+        });
+
+        var blocks = await _admin.GetFromJsonAsync<List<CourtBlockListItemDto>>("/api/court-blocks");
+
+        blocks!.Select(b => (b.CourtName, ClubTimeZone.LocalDateTime(b.StartsAt))).Should().Equal(
+            ("Platz 1", day.ToDateTime(new TimeOnly(10, 0))),
+            ("Platz 1", day.ToDateTime(new TimeOnly(18, 0))),
+            ("Platz 2", day.ToDateTime(new TimeOnly(8, 0))),
+            ("Platz 1", day.AddDays(1).ToDateTime(new TimeOnly(0, 30))),
+            ("Platz 2", day.AddDays(1).ToDateTime(new TimeOnly(8, 0))));
+
+        // Npgsql only accepts UTC.
+        static DateTimeOffset At(DateOnly date, string time) =>
+            ClubTimeZone.ToInstant(date.ToDateTime(TimeOnly.Parse(time))).ToUniversalTime();
+    }
+
     // --- deactivating a court
 
     [Fact]
